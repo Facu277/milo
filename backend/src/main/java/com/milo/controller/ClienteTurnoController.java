@@ -57,9 +57,14 @@ public class ClienteTurnoController {
         return cancelacionService.reprogramarPorCliente(turnoId, request);
     }
 
-    /** Cancelación definitiva sin devolución (requiere {@code aceptoNoReembolso = true}). */
+    /**
+     * Cancelación definitiva sin devolución (requiere {@code aceptoNoReembolso = true}). Si el
+     * turno espera la decisión del cliente tras una emergencia del negocio, reembolsa el 100 % y
+     * el cuerpo es opcional.
+     */
     @PostMapping("/{turnoId}/cancelar")
-    public TurnoResponse cancelar(@PathVariable UUID turnoId, @Valid @RequestBody CancelacionClienteRequest request) {
+    public TurnoResponse cancelar(@PathVariable UUID turnoId,
+            @RequestBody(required = false) CancelacionClienteRequest request) {
         return cancelacionService.cancelarPorCliente(turnoId, request);
     }
 

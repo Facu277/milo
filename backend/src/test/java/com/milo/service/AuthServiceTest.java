@@ -704,7 +704,7 @@ class AuthServiceTest {
         @Test
         void clienteVigenteTieneSesion() {
             UUID id = UUID.randomUUID();
-            when(clienteRepository.existsByIdAndAnonimizadoFalse(id)).thenReturn(true);
+            when(clienteRepository.existsVigenteByIdAndEmail(id, "juan@mail.com")).thenReturn(true);
 
             assertThatCode(() -> authService.verificarSesionVigente(
                     new UsuarioAutenticado(id, "juan@mail.com", RolSistema.CLIENTE, null)))
@@ -714,11 +714,58 @@ class AuthServiceTest {
         @Test
         void clienteAnonimizadoInvalidaLaSesion() {
             UUID id = UUID.randomUUID();
-            when(clienteRepository.existsByIdAndAnonimizadoFalse(id)).thenReturn(false);
+            // Anonimizado o con el email cambiado por rectificación ARCO.
+            when(clienteRepository.existsVigenteByIdAndEmail(id, "juan@mail.com")).thenReturn(false);
 
             assertThatThrownBy(() -> authService.verificarSesionVigente(
                     new UsuarioAutenticado(id, "juan@mail.com", RolSistema.CLIENTE, null)))
                     .isInstanceOf(TokenInvalidoException.class);
+        }
+
+        @Test
+        void clienteConEmailDelTokenDistintoAlActualNoTieneSesionVigente() {
+            // Simula la BD: el cliente rectificó su email a "juan.nuevo@mail.com".
+            UUID id = UUID.randomUUID();
+            when(clienteRepository.existsVigenteByIdAndEmail(eq(id), any()))
+                    .thenAnswer(inv -> "juan.nuevo@mail.com".equals(inv.getArgument(1)));
+
+            assertThatThrownBy(() -> authService.verificarSesionVigente(
+                    new UsuarioAutenticado(id, "juan@mail.com", RolSistema.CLIENTE, null)))
+                    .isInstanceOf(TokenInvalidoException.class)
+                    .extracting(e -> ((TokenInvalidoException) e).getStatus().value()).isEqualTo(401);
+            assertThatCode(() -> authService.verificarSesionVigente(
+                    new UsuarioAutenticado(id, "juan.nuevo@mail.com", RolSistema.CLIENTE, null)))
+                    .doesNotThrowAnyException();
+        }
+
+        @Test
+        void elEmailDelTokenDelClienteSeNormalizaAntesDeCompararlo() {
+            UUID id = UUID.randomUUID();
+            when(clienteRepository.existsVigenteByIdAndEmail(id, "juan@mail.com")).thenReturn(true);
+
+            assertThatCode(() -> authService.verificarSesionVigente(
+                    new UsuarioAutenticado(id, " Juan@MAIL.com ", RolSistema.CLIENTE, null)))
+                    .doesNotThrowAnyException();
+            verify(clienteRepository, never()).existsByIdAndAnonimizadoFalse(any());
+        }
+
+        @Test
+        void tokenDeClienteEmitidoAntesDeRectificarElEmailQuedaRechazado() {
+            JwtService jwtReal = new JwtService(
+                    new JwtProperties("clave-de-prueba-de-al-menos-32-bytes-para-hs256", 120, "milo"), CLOCK);
+            AuthService service = new AuthService(ownerRepository, usuarioNegocioRepository, clienteRepository,
+                    passwordEncoder, jwtReal, CLOCK);
+            Cliente c = cliente();
+            String tokenViejo = service.emitirTokenCliente(c).token();
+            c.setEmail("juan.nuevo@mail.com");
+            String tokenNuevo = service.emitirTokenCliente(c).token();
+            when(clienteRepository.existsVigenteByIdAndEmail(eq(c.getId()), any()))
+                    .thenAnswer(inv -> c.getEmail().equals(inv.getArgument(1)));
+
+            assertThatThrownBy(() -> service.verificarSesionVigente(jwtReal.validarToken(tokenViejo)))
+                    .isInstanceOf(TokenInvalidoException.class);
+            assertThatCode(() -> service.verificarSesionVigente(jwtReal.validarToken(tokenNuevo)))
+                    .doesNotThrowAnyException();
         }
 
         @Test

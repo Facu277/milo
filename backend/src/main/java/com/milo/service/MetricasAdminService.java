@@ -65,7 +65,9 @@ import org.springframework.transaction.annotation.Transactional;
  *       días hasta hoy; máximo {@value #RANGO_MAXIMO_DIAS} días.</li>
  *   <li><b>Económica</b>: mismo criterio de facturación que el Owner
  *       ({@link TurnoRepository#FACTURABLE}); la variación compara contra el período anterior
- *       de igual longitud.</li>
+ *       de igual longitud. El ticket promedio es por reserva confirmada: facturación de los
+ *       turnos {@code CONFIRMADO}/{@code EN_CURSO}/{@code FINALIZADO} dividida por su
+ *       cantidad (excluye las cancelaciones con importe retenido).</li>
  *   <li><b>Operativa</b>: turnos "reales" (sin {@code PENDIENTE_PAGO} ni checkouts vencidos);
  *       ocupación = minutos reservados ({@code CONFIRMADO}, {@code EN_CURSO},
  *       {@code FINALIZADO}) / minutos de agenda configurados en el período (unión de franjas
@@ -134,8 +136,14 @@ public class MetricasAdminService {
         long cantidad = facturables.size();
         BigDecimal variacion = anterior.signum() == 0 ? null
                 : total.subtract(anterior).multiply(CIEN).divide(anterior, 2, RoundingMode.HALF_UP);
-        BigDecimal ticket = cantidad == 0 ? BigDecimal.ZERO.setScale(2)
-                : total.divide(BigDecimal.valueOf(cantidad), 2, RoundingMode.HALF_UP);
+        // Ticket promedio "por reserva confirmada" (docs/01 §3): solo turnos CONFIRMADO/EN_CURSO/
+        // FINALIZADO. Las cancelaciones con importe retenido suman a la facturación y al balance
+        // de cancelaciones, pero no son una reserva atendida: no entran en el promedio.
+        List<Turno> confirmadas = facturables.stream()
+                .filter(t -> ESTADOS_QUE_OCUPAN.contains(t.getEstado()))
+                .toList();
+        BigDecimal ticket = confirmadas.isEmpty() ? BigDecimal.ZERO.setScale(2)
+                : suma(confirmadas).divide(BigDecimal.valueOf(confirmadas.size()), 2, RoundingMode.HALF_UP);
 
         List<MontoPorPeriodo> porDia = serie(facturables, inicio, fin, f -> f, f -> f.plusDays(1));
         List<MontoPorPeriodo> porSemana = serie(facturables, inicio, fin,

@@ -40,7 +40,8 @@ import org.springframework.transaction.annotation.Transactional;
  *       <td>{@link PoliticaReprogramacionException} (422)</td></tr>
  *   <tr><td>Cliente cancela (cualquier momento)</td>
  *       <td>{@code CANCELADO}, {@code canceladoPor = CLIENTE}, {@code reembolsado = false};
- *           exige {@code aceptoNoReembolso = true}</td></tr>
+ *           exige {@code aceptoNoReembolso = true} (no se exige si el turno espera su decisión
+ *           tras una emergencia: ahí se reembolsa el 100 %)</td></tr>
  *   <tr><td>Emergencia del prestador (EMPLEADO, o ADMIN)</td>
  *       <td>motivo obligatorio + Email 3; el turno queda {@code CONFIRMADO} marcado con
  *           {@code canceladoPor}/{@code motivo} = "esperando decisión del cliente"
@@ -140,20 +141,22 @@ public class CancelacionService {
     /**
      * Cancelación definitiva por el cliente: sin devolución. Si el turno esperaba su decisión
      * tras una emergencia del negocio, se aplica el reembolso del 100 % (la política nunca
-     * perjudica al cliente cuando canceló el negocio).
+     * perjudica al cliente cuando canceló el negocio) y por eso en ese caso NO se exige
+     * {@code aceptoNoReembolso}: no hay pérdida que aceptar.
      *
-     * @throws SolicitudInvalidaException        (400) sin {@code aceptoNoReembolso = true}
+     * @throws SolicitudInvalidaException        (400) sin {@code aceptoNoReembolso = true} (salvo
+     *                                           turno esperando decisión tras una emergencia)
      * @throws TransicionEstadoInvalidaException (422) el turno no está PENDIENTE_PAGO ni CONFIRMADO
      */
     @Transactional
     public TurnoResponse cancelarPorCliente(UUID turnoId, CancelacionClienteRequest request) {
-        if (request == null || !Boolean.TRUE.equals(request.aceptoNoReembolso())) {
-            throw new SolicitudInvalidaException(CODIGO_CONFIRMACION_NO_REEMBOLSO,
-                    "Debés confirmar que entendés que no se devuelve el dinero abonado.");
-        }
         Turno turno = bloquearTurnoDelCliente(turnoId);
         if (ReglasTurno.esperandoDecisionCliente(turno)) {
             return reembolsar(turno, "cliente (eligió cancelar tras la emergencia)");
+        }
+        if (request == null || !Boolean.TRUE.equals(request.aceptoNoReembolso())) {
+            throw new SolicitudInvalidaException(CODIGO_CONFIRMACION_NO_REEMBOLSO,
+                    "Debés confirmar que entendés que no se devuelve el dinero abonado.");
         }
         ReglasTurno.transicionar(turno, EstadoTurno.CANCELADO);
         turno.setCanceladoPor(CanceladoPor.CLIENTE);

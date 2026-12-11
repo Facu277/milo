@@ -1,5 +1,6 @@
 package com.milo.exception;
 
+import java.sql.SQLException;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -97,11 +98,16 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     /**
      * Red de seguridad para violaciones de constraints no traducidas por el servicio.
-     * No se expone el mensaje de la BD (podría filtrar nombres de tablas o datos).
+     * No se expone el mensaje de la BD (podría filtrar nombres de tablas o datos) y tampoco se
+     * loguea: el detalle de PostgreSQL incluye los valores en conflicto (p. ej.
+     * {@code Key (lower(email))=(...)}), que pueden ser datos personales (Ley 25.326). Solo se
+     * registra el SQLSTATE y el tipo de la causa.
      */
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ProblemDetail> handleDataIntegrity(DataIntegrityViolationException ex) {
-        log.warn("Violación de integridad no traducida: {}", ex.getMostSpecificCause().getMessage());
+        Throwable causa = ex.getMostSpecificCause();
+        log.warn("Violación de integridad no traducida sqlState={} causa={}", sqlState(ex),
+                causa != null ? causa.getClass().getSimpleName() : null);
         ProblemDetail pd = problema(HttpStatus.CONFLICT, "Conflicto con el estado actual",
                 "La operación entra en conflicto con datos existentes.", CODIGO_CONFLICTO_INTEGRIDAD);
         return ResponseEntity.status(HttpStatus.CONFLICT).body(pd);
@@ -198,6 +204,16 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         if (pd.getProperties() == null || !pd.getProperties().containsKey(PROP_TIMESTAMP)) {
             pd.setProperty(PROP_TIMESTAMP, OffsetDateTime.now(clock));
         }
+    }
+
+    /** Primer SQLSTATE de la cadena de causas, o {@code null}. */
+    static String sqlState(Throwable ex) {
+        for (Throwable t = ex; t != null; t = t.getCause() == t ? null : t.getCause()) {
+            if (t instanceof SQLException sql && sql.getSQLState() != null) {
+                return sql.getSQLState();
+            }
+        }
+        return null;
     }
 
     private static String codigoPorDefecto(int status) {

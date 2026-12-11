@@ -418,6 +418,82 @@ class TurnoServiceTest {
         }
 
         @Test
+        void deadlock40P01EnvueltoEnDataIntegrityViolationSeTraduceASlotNoDisponible() {
+            when(turnoRepository.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException(
+                    "could not execute statement", new SQLException("ERROR: deadlock detected", "40P01")));
+
+            assertThatThrownBy(() -> service.iniciarReserva(reserva(sofia.getId(), "10:00")))
+                    .isInstanceOf(SlotNoDisponibleException.class);
+        }
+
+        @Test
+        void deadlock40P01EnGetNextExceptionDeUnLoteJdbcSeTraduceASlotNoDisponible() {
+            java.sql.BatchUpdateException lote = new java.sql.BatchUpdateException(
+                    "Batch entry 0 insert into turnos ... was aborted", null, new int[0]);
+            lote.setNextException(new SQLException("ERROR: deadlock detected", "40P01"));
+            when(turnoRepository.saveAndFlush(any())).thenThrow(new org.springframework.orm.jpa.JpaSystemException(
+                    new RuntimeException("flush", lote)));
+
+            assertThatThrownBy(() -> service.iniciarReserva(reserva(sofia.getId(), "10:00")))
+                    .isInstanceOf(SlotNoDisponibleException.class);
+        }
+
+        @Test
+        void deadlock40P01EnGetNextExceptionDentroDeDataIntegrityViolationSeTraduceASlotNoDisponible() {
+            SQLException externa = new SQLException("Batch entry 0 was aborted", "23000");
+            externa.setNextException(new SQLException("ERROR: deadlock detected", "40P01"));
+            when(turnoRepository.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("batch", externa));
+
+            assertThatThrownBy(() -> service.iniciarReserva(reserva(sofia.getId(), "10:00")))
+                    .isInstanceOf(SlotNoDisponibleException.class);
+        }
+
+        @Test
+        void deadlock40P01EnJdbcExceptionDeHibernateSeTraduceASlotNoDisponible() {
+            when(turnoRepository.saveAndFlush(any())).thenThrow(new org.hibernate.exception.LockAcquisitionException(
+                    "could not execute statement", new SQLException("ERROR: deadlock detected", "40P01")));
+
+            assertThatThrownBy(() -> service.iniciarReserva(reserva(sofia.getId(), "10:00")))
+                    .isInstanceOf(SlotNoDisponibleException.class);
+        }
+
+        @Test
+        void deadlockInformadoSoloPorElSqlStateDeJdbcExceptionSeTraduceASlotNoDisponible() {
+            // El SQLException interno no trae SQLSTATE: solo lo expone JDBCException#getSQLState().
+            org.hibernate.JDBCException jdbc = new org.hibernate.JDBCException("could not execute statement",
+                    new SQLException("deadlock")) {
+                @Override
+                public String getSQLState() {
+                    return "40P01";
+                }
+            };
+            when(turnoRepository.saveAndFlush(any())).thenThrow(new jakarta.persistence.PersistenceException(jdbc));
+
+            assertThatThrownBy(() -> service.iniciarReserva(reserva(sofia.getId(), "10:00")))
+                    .isInstanceOf(SlotNoDisponibleException.class);
+        }
+
+        @Test
+        void jdbcExceptionConOtroSqlStateNoSeEnmascara() {
+            org.hibernate.JDBCException original = new org.hibernate.JDBCException("lock timeout",
+                    new SQLException("canceling statement due to lock timeout", "55P03"));
+            when(turnoRepository.saveAndFlush(any())).thenThrow(original);
+
+            assertThatThrownBy(() -> service.iniciarReserva(reserva(sofia.getId(), "10:00"))).isSameAs(original);
+        }
+
+        @Test
+        void deadlockNoGuardaNiNotifica() {
+            when(turnoRepository.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("x",
+                    new SQLException("deadlock detected", "40P01")));
+
+            assertThatThrownBy(() -> service.iniciarReserva(reserva(sofia.getId(), "10:00")))
+                    .isInstanceOf(SlotNoDisponibleException.class);
+            verify(turnoRepository, never()).save(any());
+            verifyNoInteractions(notificacionService);
+        }
+
+        @Test
         void otraViolacionDeIntegridadNoSeEnmascara() {
             DataIntegrityViolationException original = ReglasTurnoTest.violacion("23505",
                     "duplicate key value violates unique constraint \"uk_turnos_codigo_reserva\"");
