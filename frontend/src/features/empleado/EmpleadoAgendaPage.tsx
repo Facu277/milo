@@ -1,4 +1,4 @@
-import { AlertOctagon, CheckCheck, MapPin, Play } from 'lucide-react';
+import { AlertOctagon, CalendarCheck, CheckCheck, MapPin, Play } from 'lucide-react';
 import { useState } from 'react';
 import { useAccionTurnoPrestador, useMisTurnosPrestador } from '../../api/empleado';
 import { ESTADOS_TURNO, type EstadoTurno, type Turno } from '../../api/types';
@@ -31,8 +31,9 @@ export function EmpleadoAgendaPage() {
 
   return (
     <div>
-      <PageHeader titulo="Mis turnos" descripcion="Marcá el inicio cuando el cliente llega al local y el fin al terminar. Ante un imprevisto, cancelá indicando el motivo." />
-      <Card className="mb-4 grid gap-3 sm:grid-cols-3">
+      <PageHeader titulo="Mis turnos" descripcion="Acá ves tus turnos día por día. Tocá “Llegó: iniciar” cuando el cliente llega al local y “Finalizar” al terminar. Ante un imprevisto, cancelá indicando el motivo." />
+      <Card className="mb-6 grid gap-4 sm:grid-cols-3">
+        <h2 className="sr-only">Filtros</h2>
         <Input etiqueta="Desde" type="date" value={filtro.desde} onChange={(e) => e.target.value && setFiltro((f) => ({ ...f, desde: e.target.value }))} />
         <Input etiqueta="Hasta" type="date" value={filtro.hasta} min={filtro.desde} onChange={(e) => e.target.value && setFiltro((f) => ({ ...f, hasta: e.target.value }))} />
         <Select etiqueta="Estado" value={filtro.estado} onChange={(e) => setFiltro((f) => ({ ...f, estado: e.target.value as EstadoTurno | '' }))}>
@@ -45,28 +46,31 @@ export function EmpleadoAgendaPage() {
         </Select>
       </Card>
       <ErrorAlert error={accion.error} className="mb-4" />
-      <EstadoConsulta consulta={turnos} vacio={<Vacio titulo="No tenés turnos en ese período." />}>
+      <EstadoConsulta consulta={turnos} vacio={<Vacio titulo="No tenés turnos en ese período." icono={CalendarCheck}>Probá ampliar el rango de fechas o elegí “Todos” en estado.</Vacio>}>
         {(lista) => (
-          <div className="space-y-6">
+          <div className="space-y-8">
             {porDia(lista).map(([fecha, delDia]) => (
               <section key={fecha} aria-label={formatFechaLarga(fecha)}>
-                <h2 className="mb-2 font-semibold">{capitalizar(formatFechaLarga(fecha))}</h2>
-                <ul className="space-y-2">
+                <h2 className="mb-3 flex items-center gap-2 text-2xl font-bold">
+                  <span aria-hidden className="size-2.5 rounded-full bg-accent" />
+                  {capitalizar(formatFechaLarga(fecha))}
+                </h2>
+                <ul className="space-y-3">
                   {delDia.map((t) => (
                     <li key={t.id}>
-                      <Card className="flex flex-wrap items-center justify-between gap-3 py-3">
-                        <div className="min-w-0 text-sm">
-                          <p className="font-semibold">
+                      <Card className="flex flex-wrap items-center justify-between gap-4 border-l-4 border-l-secondary">
+                        <div className="min-w-0 space-y-1 text-md">
+                          <p className="text-lg font-bold">
                             {formatHora(t.horaInicio)}–{formatHora(t.horaFin)} · {t.servicioNombre}
                           </p>
                           <p>
                             Cliente: <ClienteTurno turno={t} />
                           </p>
-                          <p className="flex items-center gap-1 text-xs text-primary/70">
-                            <MapPin className="size-3.5" aria-hidden /> {t.lugar} · {formatARS(t.montoArs)} · {t.codigoReserva}
+                          <p className="flex items-start gap-1.5 text-sm text-primary/75">
+                            <MapPin className="mt-0.5 size-4 shrink-0" aria-hidden /> {t.lugar} · {formatARS(t.montoArs)} · {t.codigoReserva}
                           </p>
-                          {t.motivoCancelacion && <p className="text-xs text-primary/70">Motivo: {t.motivoCancelacion}</p>}
-                          {t.esperandoDecisionCliente && <p className="text-xs font-medium text-warning-strong">Cancelado por imprevisto: el cliente está eligiendo reprogramar o reembolso.</p>}
+                          {t.motivoCancelacion && <p className="text-sm text-primary/75">Motivo: {t.motivoCancelacion}</p>}
+                          {t.esperandoDecisionCliente && <p className="text-sm font-semibold text-warning-strong">Cancelado por imprevisto: el cliente está eligiendo reprogramar o reembolso.</p>}
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
                           <EstadoTurnoBadge estado={t.estado} esperandoDecision={t.esperandoDecisionCliente} />
@@ -128,7 +132,7 @@ function CancelacionEmergencia({ turno, onCerrar }: { turno: Turno; onCerrar: ()
         </>
       }
     >
-      <p className="text-sm">
+      <p className="text-md">
         {turno.servicioNombre} del {formatFechaLarga(turno.fecha)} a las {formatHora(turno.horaInicio)} hs. El cliente recibe un email para <strong>reprogramar sin cargo</strong> o{' '}
         <strong>cancelar con reembolso del 100 %</strong>.
       </p>

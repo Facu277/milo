@@ -12,5 +12,5 @@ export function CuerpoEmail({ html, titulo }: { html: string; titulo: string }) 
       `<!doctype html><html lang="es-AR"><head><meta charset="utf-8"><style>body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;margin:16px;line-height:1.5}a{pointer-events:none}</style></head><body>${sanitizarHtmlEmail(html)}</body></html>`,
     [html],
   );
-  return <iframe title={`Contenido del email: ${titulo}`} sandbox="" srcDoc={documento} className="h-[28rem] w-full rounded-lg border border-primary/10 bg-white" />;
+  return <iframe title={`Contenido del email: ${titulo}`} sandbox="" srcDoc={documento} className="h-[28rem] w-full rounded-control border border-borde bg-white" />;
 }

@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react';
+import { Clock, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useEliminarMiFranja, useGuardarMiFranja, useMiAgenda, useMisServiciosPrestador } from '../../api/empleado';
 import type { AgendaFranja } from '../../api/types';
@@ -32,19 +32,19 @@ export function EmpleadoDisponibilidadPage() {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <PageHeader
         titulo="Mi disponibilidad"
-        descripcion="Configurá tus días laborales, franjas horarias y el intervalo entre turnos."
+        descripcion="Acá definís qué días y en qué horarios atendés. Tocá “Nueva franja” para sumar un horario; los clientes solo ven turnos dentro de tus franjas."
         acciones={
-          <Button variante="acento" onClick={() => setEditando('nueva')} disabled={!servicios.data?.length} icono={<Plus className="size-4" aria-hidden />}>
+          <Button variante="acento" onClick={() => setEditando('nueva')} disabled={!servicios.data?.length} icono={<Plus className="size-5" aria-hidden />}>
             Nueva franja
           </Button>
         }
       />
       <Card>
-        <h2 className="mb-2 font-semibold">Servicios que tengo habilitados</h2>
-        <EstadoConsulta consulta={servicios} vacio={<p className="text-sm text-primary/70">Todavía no tenés servicios habilitados: pedíselo al admin del negocio.</p>}>
+        <h2 className="mb-3 text-xl font-bold">Servicios que tengo habilitados</h2>
+        <EstadoConsulta consulta={servicios} vacio={<p className="text-md text-primary/75">Todavía no tenés servicios habilitados: pedíselo al admin del negocio.</p>}>
           {(lista) => (
             <div className="flex flex-wrap gap-2">
               {lista.map((s) => (
@@ -56,7 +56,7 @@ export function EmpleadoDisponibilidadPage() {
           )}
         </EstadoConsulta>
       </Card>
-      <EstadoConsulta consulta={agenda} vacio={<Vacio titulo="No cargaste franjas todavía.">Sin franjas no aparecés en el portal de reservas.</Vacio>}>
+      <EstadoConsulta consulta={agenda} vacio={<Vacio titulo="No cargaste franjas todavía." icono={Clock}>Sin franjas no aparecés en el portal de reservas.</Vacio>}>
         {(franjas) => <AgendaFranjasLista franjas={franjas} mostrarEmpleado={false} onEditar={setEditando} onEliminar={setAEliminar} eliminando={eliminar.isPending} />}
       </EstadoConsulta>
       <ConfirmarEliminarFranja

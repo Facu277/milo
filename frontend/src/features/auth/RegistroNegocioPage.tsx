@@ -77,11 +77,14 @@ export function RegistroNegocioPage() {
 
   return (
     <Card className="mx-auto max-w-3xl">
-      <h1 className="text-2xl font-bold">Registrá tu negocio en Milo</h1>
-      <p className="mt-1 text-sm text-primary/70">Creás el negocio y tu usuario administrador en un solo paso. La atención es 100 % presencial en tu local.</p>
-      <form onSubmit={onSubmit} className="mt-5 space-y-6" noValidate>
+      <h1 className="text-3xl font-bold tracking-tight md:text-4xl">Registrá tu negocio en Milo</h1>
+      <p className="mt-2 text-md text-primary/75">Completá los datos del negocio y los tuyos como administrador. Creás todo en un solo paso; la atención es 100 % presencial en tu local.</p>
+      <form onSubmit={onSubmit} className="mt-6 space-y-8" noValidate>
         <fieldset className="grid gap-4 sm:grid-cols-2">
-          <legend className="mb-2 text-md font-semibold">Datos del negocio</legend>
+          <legend className="mb-3 flex items-center gap-3 text-xl font-bold">
+            <span aria-hidden className="flex size-8 items-center justify-center rounded-full bg-primary text-sm font-bold text-white">1</span>
+            Datos del negocio
+          </legend>
           <Input etiqueta="Nombre del negocio" required value={negocio.nombre} onChange={setN('nombre')} error={errorApi?.errorDe('nombre')} />
           <Input etiqueta="Rubro" required value={negocio.rubro} onChange={setN('rubro')} error={errorApi?.errorDe('rubro')} />
           <div className="sm:col-span-2">
@@ -101,7 +104,10 @@ export function RegistroNegocioPage() {
           <Input etiqueta="Alias (opcional)" value={negocio.cbuAlias} onChange={setN('cbuAlias')} />
         </fieldset>
         <fieldset className="grid gap-4 sm:grid-cols-2">
-          <legend className="mb-2 text-md font-semibold">Administrador</legend>
+          <legend className="mb-3 flex items-center gap-3 text-xl font-bold">
+            <span aria-hidden className="flex size-8 items-center justify-center rounded-full bg-primary text-sm font-bold text-white">2</span>
+            Administrador
+          </legend>
           <Input etiqueta="Nombre completo" required value={admin.nombreCompleto} onChange={setA('nombreCompleto')} error={errorApi?.errorDe('admin.nombreCompleto')} />
           <Input etiqueta="Email de acceso" type="email" required autoComplete="email" value={admin.email} onChange={setA('email')} error={errorApi?.errorDe('admin.email')} />
           <Input etiqueta="Teléfono" type="tel" value={admin.telefono} onChange={setA('telefono')} error={errorApi?.errorDe('admin.telefono')} />
@@ -110,7 +116,7 @@ export function RegistroNegocioPage() {
         <Alert tipo="info">Después del alta vas a poder cargar servicios, tu equipo y sus agendas desde el panel de administración.</Alert>
         <ConsentimientoLey25326 contexto="negocio" checked={acepto} onChange={(v) => { setAcepto(v); if (v) setErrorConsentimiento(undefined); }} error={errorConsentimiento ?? errorApi?.errorDe('aceptoLey25326')} />
         <ErrorAlert error={registro.error} titulo="No pudimos registrar el negocio" />
-        <Button type="submit" className="w-full" cargando={registro.isPending} icono={<Store className="size-4" aria-hidden />}>
+        <Button type="submit" variante="acento" tamanio="lg" className="w-full" cargando={registro.isPending} icono={<Store className="size-5" aria-hidden />}>
           Registrar negocio
         </Button>
         <ClausulaAaip />

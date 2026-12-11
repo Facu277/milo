@@ -41,14 +41,15 @@ export function AdminTurnosPage() {
     <div>
       <PageHeader
         titulo="Turnos del negocio"
-        descripcion="Agenda global: creá turnos manuales, reasigná prestadores y gestioná estados."
+        descripcion="Acá ves la agenda de todo el negocio. Filtrá por fecha, prestador o estado, y usá los botones de cada turno para iniciarlo, reasignarlo o cancelarlo."
         acciones={
-          <Button variante="acento" onClick={() => setDialogo({ tipo: 'manual' })} icono={<CalendarPlus className="size-4" aria-hidden />}>
+          <Button variante="acento" onClick={() => setDialogo({ tipo: 'manual' })} icono={<CalendarPlus className="size-5" aria-hidden />}>
             Turno manual
           </Button>
         }
       />
-      <Card className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <Card className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <h2 className="sr-only">Filtros</h2>
         <Input etiqueta="Desde" type="date" value={filtro.desde ?? ''} onChange={set('desde')} />
         <Input etiqueta="Hasta" type="date" value={filtro.hasta ?? ''} min={filtro.desde} onChange={set('hasta')} />
         <Select etiqueta="Prestador" value={filtro.empleadoId ?? ''} onChange={set('empleadoId')}>
@@ -74,46 +75,46 @@ export function AdminTurnosPage() {
         </Alert>
       )}
       <ErrorAlert error={accion.error ?? recordatorio.error} className="mb-4" />
-      <EstadoConsulta consulta={turnos} vacio={<Vacio titulo="No hay turnos con esos filtros." />}>
+      <EstadoConsulta consulta={turnos} vacio={<Vacio titulo="No hay turnos con esos filtros.">Probá ampliar el rango de fechas o elegí “Todos” en prestador y estado.</Vacio>}>
         {(lista) => (
-          <Card className="overflow-x-auto p-0">
-            <table className="w-full min-w-[60rem] text-sm">
-              <thead className="bg-primary/5 text-left text-xs uppercase text-primary/70">
-                <tr>
-                  <th scope="col" className="px-4 py-2">Fecha</th>
-                  <th scope="col">Servicio</th>
-                  <th scope="col">Prestador</th>
-                  <th scope="col">Cliente</th>
-                  <th scope="col">Estado</th>
-                  <th scope="col" className="text-right">Monto</th>
-                  <th scope="col" className="px-4 text-right">Acciones</th>
+          <div className="md:overflow-x-auto md:rounded-card md:border md:border-borde md:bg-white md:shadow-card">
+            <table role="table" className="tabla-apilada w-full text-md md:min-w-[64rem]">
+              <thead role="rowgroup" className="bg-base text-left text-sm font-semibold text-primary/75">
+                <tr role="row">
+                  <th role="columnheader" scope="col" className="px-5 py-3">Fecha</th>
+                  <th role="columnheader" scope="col" className="px-3 py-3">Servicio</th>
+                  <th role="columnheader" scope="col" className="px-3 py-3">Prestador</th>
+                  <th role="columnheader" scope="col" className="px-3 py-3">Cliente</th>
+                  <th role="columnheader" scope="col" className="px-3 py-3">Estado</th>
+                  <th role="columnheader" scope="col" className="px-3 py-3 text-right">Monto</th>
+                  <th role="columnheader" scope="col" className="px-5 py-3 text-right">Acciones</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-primary/10">
+              <tbody role="rowgroup" className="divide-y divide-primary/10">
                 {lista.map((t) => (
-                  <tr key={t.id} className="align-top">
-                    <td className="px-4 py-3">
-                      <p className="font-medium">{formatFechaCorta(t.fecha)}</p>
-                      <p className="text-xs text-primary/70">
+                  <tr role="row" key={t.id} className="align-top">
+                    <td role="cell" className="px-5 py-4">
+                      <p className="text-lg font-bold md:text-md">{formatFechaCorta(t.fecha)}</p>
+                      <p className="text-sm text-primary/75">
                         {formatHora(t.horaInicio)}–{formatHora(t.horaFin)} · {t.codigoReserva}
                       </p>
                     </td>
-                    <td className="py-3">{t.servicioNombre}</td>
-                    <td className="py-3">{t.empleadoNombre}</td>
-                    <td className="py-3">
+                    <td role="cell" data-etiqueta="Servicio" className="px-3 py-4">{t.servicioNombre}</td>
+                    <td role="cell" data-etiqueta="Prestador" className="px-3 py-4">{t.empleadoNombre}</td>
+                    <td role="cell" data-etiqueta="Cliente" className="px-3 py-4">
                       <ClienteTurno turno={t} />
                     </td>
-                    <td className="py-3">
+                    <td role="cell" data-etiqueta="Estado" className="px-3 py-4">
                       <EstadoTurnoBadge estado={t.estado} esperandoDecision={t.esperandoDecisionCliente} />
-                      {t.esperandoDecisionCliente && <p className="mt-1 text-xs text-warning-strong">El cliente elige: reprogramar sin cargo o reembolso del 100 %</p>}
-                      {t.estado === 'CANCELADO' && <p className="mt-1 text-xs text-primary/70">{t.reembolsado ? 'Reembolsado' : 'Sin reembolso'}</p>}
+                      {t.esperandoDecisionCliente && <p className="mt-1 text-sm text-warning-strong">El cliente elige: reprogramar sin cargo o reembolso del 100 %</p>}
+                      {t.estado === 'CANCELADO' && <p className="mt-1 text-sm text-primary/75">{t.reembolsado ? 'Reembolsado' : 'Sin reembolso'}</p>}
                     </td>
-                    <td className="py-3 text-right tabular-nums">
+                    <td role="cell" data-etiqueta="Monto" className="px-3 py-4 text-right tabular-nums">
                       {formatARS(t.montoArs)}
-                      {t.metodoPago && <p className="text-xs text-primary/70">{ETIQUETA_METODO_PAGO[t.metodoPago]}</p>}
+                      {t.metodoPago && <p className="text-sm text-primary/75">{ETIQUETA_METODO_PAGO[t.metodoPago]}</p>}
                     </td>
-                    <td className="px-4 py-3">
-                      <div className="flex flex-wrap justify-end gap-1">
+                    <td role="cell" className="px-5 py-4">
+                      <div className="flex flex-wrap justify-end gap-2">
                         {t.estado === 'CONFIRMADO' && !t.esperandoDecisionCliente && (
                           <>
                             <Button tamanio="sm" variante="secundario" disabled={accion.isPending} onClick={() => accion.mutate({ turnoId: t.id, accion: 'en-curso' })} icono={<Play className="size-4" aria-hidden />}>
@@ -141,7 +142,7 @@ export function AdminTurnosPage() {
                 ))}
               </tbody>
             </table>
-          </Card>
+          </div>
         )}
       </EstadoConsulta>
       {dialogo?.tipo === 'cancelar' && <CancelarTurnoAdmin turno={dialogo.turno} onCerrar={() => setDialogo(null)} />}
@@ -171,7 +172,7 @@ function CancelarTurnoAdmin({ turno, onCerrar }: { turno: Turno; onCerrar: () =>
         </>
       }
     >
-      <p className="text-sm">
+      <p className="text-md">
         Es una cancelación del negocio: el cliente recibe un email para elegir entre <strong>reprogramar sin cargo</strong> o <strong>cancelar con reembolso del 100 %</strong> ({formatARS(turno.montoArs)}).
       </p>
       <Textarea etiqueta="Motivo (obligatorio, lo verá el cliente)" required value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={1000} />
@@ -195,13 +196,13 @@ function ReasignarTurno({ turno, onCerrar }: { turno: Turno; onCerrar: () => voi
           <Button variante="secundario" onClick={onCerrar}>
             Cancelar
           </Button>
-          <Button disabled={!empleadoId} cargando={accion.isPending} onClick={() => accion.mutate({ turnoId: turno.id, accion: 'reasignar', empleadoId }, { onSuccess: onCerrar })}>
+          <Button variante="acento" disabled={!empleadoId} cargando={accion.isPending} onClick={() => accion.mutate({ turnoId: turno.id, accion: 'reasignar', empleadoId }, { onSuccess: onCerrar })}>
             Reasignar
           </Button>
         </>
       }
     >
-      <p className="text-sm">
+      <p className="text-md">
         Mismo día y horario ({formatFechaCorta(turno.fecha)} {formatHora(turno.horaInicio)} hs), otro prestador habilitado para “{turno.servicioNombre}”.
       </p>
       {empleados.isPending ? (
@@ -266,7 +267,7 @@ function TurnoManualModal({ onCerrar }: { onCerrar: () => void }) {
         </>
       }
     >
-      <p className="text-sm text-primary/70">Para clientes de tu cartera que ya pagaron por otro medio. El turno nace confirmado.</p>
+      <p className="text-md text-primary/75">Para clientes de tu cartera que ya pagaron por otro medio. El turno nace confirmado.</p>
       <Select etiqueta="Cliente" required value={form.clienteId} onChange={set('clienteId')}>
         <option value="">{cartera.isPending ? 'Cargando cartera…' : 'Elegí un cliente'}</option>
         {clientes.map((c) => (

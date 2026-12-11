@@ -6,6 +6,8 @@ interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
   variante?: Variante;
   tamanio?: Tamanio;
   cargando?: boolean;
+  /** Texto mientras carga (p. ej. "Guardando…"); si no se indica, se mantiene el texto del botón. */
+  textoCargando?: string;
   icono?: ReactNode;
 }
 
@@ -13,6 +15,7 @@ export function Button({
   variante = 'primario',
   tamanio = 'md',
   cargando = false,
+  textoCargando,
   icono,
   children,
   className = '',
@@ -28,8 +31,8 @@ export function Button({
       aria-busy={cargando || undefined}
       {...rest}
     >
-      {cargando ? <LoaderCircle className="size-4 animate-spin" aria-hidden /> : icono}
-      {children}
+      {cargando ? <LoaderCircle className="size-5 shrink-0 animate-spin" aria-hidden /> : icono}
+      {cargando && textoCargando ? textoCargando : children}
     </button>
   );
 }

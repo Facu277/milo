@@ -1,4 +1,4 @@
-import { CalendarDays, Clock, Users } from 'lucide-react';
+import { CalendarDays, Check, Clock, Users } from 'lucide-react';
 import { useMemo } from 'react';
 import { useDisponibilidad, usePrestadores } from '../../api/publico';
 import type { SlotDisponible } from '../../api/types';
@@ -16,6 +16,15 @@ export interface SlotElegido {
   empleadoId: string | null;
   empleadoNombre: string | null;
   duracionMinutos: number;
+}
+
+/** Número de paso decorativo junto a los títulos del flujo de reserva (el Stepper ya lo anuncia). */
+export function NumeroPaso({ n, hecho = false }: { n: number; hecho?: boolean }) {
+  return (
+    <span aria-hidden className={`flex size-9 shrink-0 items-center justify-center rounded-full text-md font-bold ${hecho ? 'bg-accent text-primary' : 'bg-primary text-white'}`}>
+      {hecho ? <Check className="size-5" strokeWidth={3} /> : n}
+    </span>
+  );
 }
 
 /** Slots de "cualquiera disponible": uno por horario, con la cantidad de prestadores libres. */
@@ -43,6 +52,7 @@ export function SelectorHorario({
   onFecha,
   onSlot,
   dias = 14,
+  pasoInicial,
 }: {
   negocioId: string;
   servicioId: string;
@@ -53,6 +63,8 @@ export function SelectorHorario({
   onFecha: (f: string) => void;
   onSlot: (s: SlotElegido) => void;
   dias?: number;
+  /** En el portal de reservas: numera los grupos (prestador = pasoInicial, día y horario = pasoInicial + 1). */
+  pasoInicial?: number;
 }) {
   const prestadores = usePrestadores(negocioId, servicioId);
   const disponibilidad = useDisponibilidad(negocioId, servicioId, fecha || null, empleadoId || null);
@@ -93,10 +105,10 @@ export function SelectorHorario({
   });
 
   return (
-    <div className="space-y-5">
-      <fieldset>
-        <legend className="mb-2 flex items-center gap-2 text-sm font-semibold">
-          <Users className="size-4" aria-hidden /> ¿Quién te atiende?
+    <div className="space-y-7">
+      <fieldset className="min-w-0">
+        <legend className="mb-3 flex items-center gap-3 text-lg font-bold">
+          {pasoInicial ? <NumeroPaso n={pasoInicial} /> : <Users className="size-5" aria-hidden />} ¿Quién te atiende?
         </legend>
         {prestadores.isPending ? (
           <Cargando texto="Buscando prestadores…" />
@@ -114,23 +126,23 @@ export function SelectorHorario({
                   aria-checked={activo}
                   {...rovingPrestador.propsOpcion(i)}
                   onClick={() => onEmpleado(p.id)}
-                  className={`rounded-lg border px-3 py-2 text-left text-sm ${activo ? 'border-primary bg-primary text-white' : 'border-primary/20 bg-white hover:border-primary/50'}`}
+                  className={`min-h-12 rounded-control border-2 px-4 py-2 text-left text-md transition-colors ${activo ? 'border-primary bg-primary text-white' : 'border-borde bg-white hover:border-primary/50'}`}
                 >
-                  <span className="block font-medium">{p.nombreCompleto}</span>
-                  {p.especializacion && <span className={`block text-xs ${activo ? 'text-white/80' : 'text-primary/70'}`}>{p.especializacion}</span>}
+                  <span className="block font-semibold">{p.nombreCompleto}</span>
+                  {p.especializacion && <span className={`block text-sm ${activo ? 'text-white/85' : 'text-primary/75'}`}>{p.especializacion}</span>}
                 </button>
               );
             })}
           </div>
         )}
-        {prestadores.data && prestadores.data.length === 0 && <p className="mt-2 text-sm text-primary/70">Por ahora nadie presta este servicio.</p>}
+        {prestadores.data && prestadores.data.length === 0 && <p className="mt-2 text-md text-primary/75">Por ahora nadie presta este servicio.</p>}
       </fieldset>
 
-      <fieldset>
-        <legend className="mb-2 flex items-center gap-2 text-sm font-semibold">
-          <CalendarDays className="size-4" aria-hidden /> Día
+      <fieldset className="min-w-0">
+        <legend className="mb-3 flex items-center gap-3 text-lg font-bold">
+          {pasoInicial ? <NumeroPaso n={pasoInicial + 1} /> : <CalendarDays className="size-5" aria-hidden />} Día
         </legend>
-        <div className="flex gap-2 overflow-x-auto pb-1" role="radiogroup" aria-label="Día">
+        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pt-1 pb-2" role="radiogroup" aria-label="Día">
           {proximos.map((f, i) => {
             const activo = f === fecha;
             const visible = f === hoy ? 'Hoy' : formatFechaCorta(f);
@@ -144,24 +156,24 @@ export function SelectorHorario({
                 // WCAG 2.5.3: el nombre accesible empieza con el texto visible ("Hoy", "Lun 14/12").
                 aria-label={`${visible}, ${formatFechaLarga(f)}`}
                 onClick={() => onFecha(f)}
-                className={`shrink-0 rounded-lg border px-3 py-2 text-sm ${activo ? 'border-primary bg-primary text-white' : 'border-primary/20 bg-white hover:border-primary/50'}`}
+                className={`min-h-12 shrink-0 rounded-control border-2 px-4 py-2 text-md font-semibold transition-colors ${activo ? 'border-primary bg-primary text-white' : 'border-borde bg-white hover:border-primary/50'}`}
               >
                 {visible}
               </button>
             );
           })}
         </div>
-        <div className="mt-2 max-w-xs">
+        <div className="mt-3 max-w-xs">
           <Input etiqueta="Otra fecha" type="date" min={hoy} value={fecha} onChange={(e) => e.target.value && onFecha(e.target.value)} />
         </div>
       </fieldset>
 
       <section aria-labelledby="titulo-horarios">
-        <h3 id="titulo-horarios" className="mb-2 flex items-center gap-2 text-sm font-semibold">
-          <Clock className="size-4" aria-hidden /> Horarios libres {fecha && <span className="font-normal text-primary/70">· {formatFechaLarga(fecha)}</span>}
+        <h3 id="titulo-horarios" className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-lg font-bold">
+          <Clock className="size-5" aria-hidden /> Horarios libres {fecha && <span className="font-medium text-primary/75">· {formatFechaLarga(fecha)}</span>}
         </h3>
         {!fecha ? (
-          <p className="text-sm text-primary/70">Elegí un día para ver los horarios.</p>
+          <p className="text-md text-primary/75">Elegí un día para ver los horarios.</p>
         ) : disponibilidad.isPending ? (
           <Cargando texto="Buscando horarios libres…" />
         ) : disponibilidad.error ? (
@@ -169,7 +181,7 @@ export function SelectorHorario({
         ) : disponibilidad.data.slots.length === 0 ? (
           <Vacio titulo="No hay horarios libres ese día.">Probá con otro día o con otro prestador.</Vacio>
         ) : (
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6" role="radiogroup" aria-label="Horario">
+          <div className="grid grid-cols-2 gap-2 min-[420px]:grid-cols-3 sm:grid-cols-4 xl:grid-cols-6" role="radiogroup" aria-label="Horario">
             {opcionesHorario.map(({ clave, elegido, detalle }, i) => {
               const activo = seleccion === clave;
               return (
@@ -180,11 +192,11 @@ export function SelectorHorario({
                   aria-checked={activo}
                   {...rovingHorario.propsOpcion(i)}
                   onClick={() => onSlot(elegido)}
-                  className={`rounded-lg border px-2 py-2 text-sm ${activo ? 'border-accent bg-accent font-semibold text-primary' : 'border-primary/20 bg-white hover:border-accent'}`}
+                  className={`min-h-16 min-w-0 rounded-control border-2 px-2 py-2 transition-colors ${activo ? 'border-accent-strong bg-accent text-primary shadow-card' : 'border-borde bg-white hover:border-accent'}`}
                 >
-                  <span className="block font-semibold">{formatHora(elegido.horaInicio)}</span>
+                  <span className="block text-lg font-bold tabular-nums">{formatHora(elegido.horaInicio)}</span>
                   {/* Sobre el fondo accent del horario elegido, /70 queda en 3,4:1: ahí va text-primary (5,8:1). */}
-                  <span className={`block text-xs ${activo ? 'text-primary' : 'text-primary/70'}`}>{detalle}</span>
+                  <span className={`block truncate text-xs ${activo ? 'font-semibold text-primary' : 'text-primary/75'}`}>{detalle}</span>
                 </button>
               );
             })}

@@ -1,142 +1,163 @@
-import { CalendarCheck, LogOut, Menu } from 'lucide-react';
-import { useState } from 'react';
+import { CalendarCheck, LogOut, Menu, X } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
-import type { Rol } from '../../api/types';
 import { useAuth } from '../../auth/useAuth';
+import { CON_SIDEBAR, ETIQUETA_ROL, MAX_NAV_INFERIOR, NAV } from './navegacion';
+import { NavegacionInferior } from './NavegacionInferior';
 
-interface ItemNav {
-  a: string;
-  texto: string;
-  fin?: boolean;
-}
-
-const NAV: Record<Rol | 'PUBLICO', ItemNav[]> = {
-  PUBLICO: [
-    { a: '/', texto: 'Reservar turno', fin: true },
-    { a: '/registro-negocio', texto: 'Registrá tu negocio' },
-  ],
-  CLIENTE: [
-    { a: '/', texto: 'Reservar turno', fin: true },
-    { a: '/mis-turnos', texto: 'Mis turnos' },
-    { a: '/bandeja', texto: 'Emails' },
-    { a: '/privacidad', texto: 'Mis datos' },
-  ],
-  ADMIN: [
-    { a: '/admin', texto: 'Métricas', fin: true },
-    { a: '/admin/turnos', texto: 'Turnos' },
-    { a: '/admin/servicios', texto: 'Servicios' },
-    { a: '/admin/empleados', texto: 'Equipo' },
-    { a: '/admin/agendas', texto: 'Agendas' },
-    { a: '/admin/clientes', texto: 'Clientes' },
-    { a: '/admin/negocio', texto: 'Negocio' },
-    { a: '/bandeja', texto: 'Emails' },
-    { a: '/empleado', texto: 'Mi agenda' },
-  ],
-  EMPLEADO: [
-    { a: '/empleado', texto: 'Mis turnos', fin: true },
-    { a: '/empleado/disponibilidad', texto: 'Mi disponibilidad' },
-  ],
-  OWNER: [
-    { a: '/owner', texto: 'Métricas globales', fin: true },
-    { a: '/owner/negocios', texto: 'Negocios' },
-    { a: '/bandeja', texto: 'Auditoría de emails' },
-  ],
-};
-
-const ETIQUETA_ROL: Record<Rol, string> = {
-  OWNER: 'Owner',
-  ADMIN: 'Admin',
-  EMPLEADO: 'Empleado',
-  CLIENTE: 'Cliente',
-};
-
+/**
+ * Layout de la app (MASTER §5):
+ * - Header fijo con logo, links del rol (portal, cliente y empleado: ≤ 5) y usuario/salir.
+ * - Admin y owner: barra lateral en ≥ lg (la misma <nav> "Principal" del header, posicionada a
+ *   la izquierda) y menú desplegable en < lg si hay más de 5 destinos.
+ * - Móvil: barra inferior con hasta 5 destinos (< md; < lg en los paneles con barra lateral).
+ * El contenido compensa el alto del header, la barra inferior y la barra lateral.
+ */
 export function AppLayout() {
   const { usuario, cerrarSesion } = useAuth();
   const navigate = useNavigate();
   const [menuAbierto, setMenuAbierto] = useState(false);
-  const items = NAV[usuario?.rol ?? 'PUBLICO'];
+  const botonMenu = useRef<HTMLButtonElement>(null);
+  const clave = usuario?.rol ?? 'PUBLICO';
+  const items = NAV[clave];
+  const conSidebar = CON_SIDEBAR.has(clave);
+  // Destinos que no entran en la barra inferior: se ofrecen en el menú desplegable (< lg).
+  const conMenu = conSidebar && items.length > MAX_NAV_INFERIOR;
+  // En el portal, Ingresar / Crear cuenta van a la derecha del header como acciones.
+  const itemsHeader = usuario ? items : items.filter((i) => i.a !== '/login' && i.a !== '/registro');
 
   const salir = () => {
     cerrarSesion();
     navigate('/login', { replace: true });
   };
 
+  const cerrarMenuConEscape = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape' && menuAbierto) {
+      setMenuAbierto(false);
+      botonMenu.current?.focus();
+    }
+  };
+
+  const claseNav = conSidebar
+    ? `${menuAbierto ? 'flex' : 'hidden'} fixed inset-x-0 top-header z-40 max-h-[calc(100dvh-var(--spacing-header))] flex-col gap-1 overflow-y-auto border-t border-white/10 bg-primary p-3 shadow-card-hover lg:bottom-0 lg:right-auto lg:flex lg:max-h-none lg:w-sidebar lg:border-r lg:border-t-0 lg:p-4 lg:shadow-none`
+    : 'hidden md:flex md:min-w-0 md:flex-1 md:items-center md:gap-1';
+
   return (
     <div className="flex min-h-screen flex-col">
-      <a href="#contenido" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2">
+      <a
+        href="#contenido"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-control focus:bg-white focus:px-4 focus:py-3 focus:font-semibold focus:text-primary focus:shadow-card-hover"
+      >
         Saltar al contenido
       </a>
-      <header className="bg-primary text-white">
-        <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3">
-          <Link to="/" className="flex items-center gap-2 text-xl font-bold">
-            <CalendarCheck className="size-6 text-accent" aria-hidden />
+      <header className="sobre-oscuro fixed inset-x-0 top-0 z-40 h-header bg-primary text-white shadow-md" onKeyDown={cerrarMenuConEscape}>
+        <div className={`mx-auto flex h-full items-center gap-3 px-4 sm:gap-4 ${conSidebar ? '' : 'max-w-300'}`}>
+          <Link to="/" className="flex shrink-0 items-center gap-2.5 rounded-control text-2xl font-extrabold tracking-tight">
+            <span className="flex size-9 items-center justify-center rounded-control bg-linear-to-br from-accent to-secondary shadow-sm" aria-hidden>
+              <CalendarCheck className="size-5 text-primary" strokeWidth={2.5} />
+            </span>
             Milo
           </Link>
-          <button
-            type="button"
-            className="ml-auto rounded p-1.5 hover:bg-white/10 md:hidden"
-            aria-expanded={menuAbierto}
-            aria-controls="nav-principal"
-            aria-label="Abrir menú"
-            onClick={() => setMenuAbierto((v) => !v)}
-          >
-            <Menu className="size-6" aria-hidden />
-          </button>
-          <nav id="nav-principal" aria-label="Principal" className={`${menuAbierto ? 'flex' : 'hidden'} absolute left-0 right-0 top-14 z-40 flex-col gap-1 bg-primary p-3 md:static md:flex md:flex-1 md:flex-row md:flex-wrap md:p-0`}>
-            {items.map((i) => (
-              <NavLink
-                key={i.a}
-                to={i.a}
-                end={i.fin}
-                onClick={() => setMenuAbierto(false)}
-                className={({ isActive }) =>
-                  `rounded-md px-3 py-1.5 text-sm font-medium ${isActive ? 'bg-white/15 text-white' : 'text-white/80 hover:bg-white/10 hover:text-white'}`
-                }
-              >
-                {i.texto}
-              </NavLink>
-            ))}
-            <div className="mt-2 flex items-center gap-2 border-t border-white/15 pt-2 md:ml-auto md:mt-0 md:border-0 md:pt-0">
-              {usuario ? (
-                <>
-                  <span className="text-right text-xs leading-tight">
-                    <span className="block font-semibold">{usuario.nombre}</span>
-                    <span className="text-white/70">
-                      {ETIQUETA_ROL[usuario.rol]}
-                      {usuario.negocioNombre ? ` · ${usuario.negocioNombre}` : ''}
-                    </span>
-                  </span>
-                  <button type="button" onClick={salir} className="inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-sm text-white/90 hover:bg-white/10">
-                    <LogOut className="size-4" aria-hidden />
-                    Salir
-                  </button>
-                </>
-              ) : (
-                <>
-                  <NavLink to="/login" className="rounded-md px-3 py-1.5 text-sm font-medium text-white/90 hover:bg-white/10">
-                    Ingresar
-                  </NavLink>
-                  <NavLink to="/registro" className="rounded-md bg-accent px-3 py-1.5 text-sm font-semibold text-primary hover:bg-accent/85">
-                    Crear cuenta
-                  </NavLink>
-                </>
-              )}
-            </div>
+
+          <nav id="nav-principal" aria-label="Principal" className={claseNav}>
+            {conSidebar && usuario?.negocioNombre && (
+              <p className="mb-2 hidden px-3 text-sm text-white/75 lg:block">
+                Panel de <span className="font-semibold text-white">{usuario.negocioNombre}</span>
+              </p>
+            )}
+            {itemsHeader.map((i) => {
+              const Icono = i.icono;
+              return (
+                <NavLink
+                  key={i.a}
+                  to={i.a}
+                  end={i.fin}
+                  onClick={() => setMenuAbierto(false)}
+                  className={({ isActive }) =>
+                    `relative inline-flex min-h-11 shrink-0 items-center gap-2.5 rounded-control px-3 py-2 font-semibold transition-colors ${
+                      isActive ? 'bg-white/15 text-white' : 'text-white/80 hover:bg-white/10 hover:text-white'
+                    } ${conSidebar ? 'w-full text-md' : 'text-sm lg:text-md'}`
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
+                      {conSidebar && <Icono className={`size-5 shrink-0 ${isActive ? 'text-accent' : ''}`} aria-hidden />}
+                      {i.texto}
+                      {isActive && (
+                        <span
+                          aria-hidden
+                          className={conSidebar ? 'absolute inset-y-2 left-0 w-1 rounded-full bg-accent' : 'absolute inset-x-3 -bottom-0.5 h-0.5 rounded-full bg-accent'}
+                        />
+                      )}
+                    </>
+                  )}
+                </NavLink>
+              );
+            })}
           </nav>
+
+          <div className="ml-auto flex shrink-0 items-center gap-2">
+            {usuario ? (
+              <>
+                <span className={`hidden text-right leading-tight ${conSidebar ? 'sm:block' : 'lg:block'}`}>
+                  <span className="block max-w-48 truncate text-sm font-semibold">{usuario.nombre}</span>
+                  <span className="block max-w-48 truncate text-xs text-white/75">
+                    {ETIQUETA_ROL[usuario.rol]}
+                    {usuario.negocioNombre ? ` · ${usuario.negocioNombre}` : ''}
+                  </span>
+                </span>
+                {conMenu && (
+                  <button
+                    ref={botonMenu}
+                    type="button"
+                    className="inline-flex min-h-11 items-center gap-2 rounded-control px-3 text-md font-semibold text-white hover:bg-white/10 lg:hidden"
+                    aria-expanded={menuAbierto}
+                    aria-controls="nav-principal"
+                    onClick={() => setMenuAbierto((v) => !v)}
+                  >
+                    {menuAbierto ? <X className="size-5" aria-hidden /> : <Menu className="size-5" aria-hidden />}
+                    Menú
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={salir}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-control border border-white/25 px-3 text-md font-semibold text-white transition-colors hover:bg-white/10"
+                >
+                  <LogOut className="size-5" aria-hidden />
+                  Salir
+                </button>
+              </>
+            ) : (
+              <>
+                <NavLink to="/login" className="hidden min-h-11 items-center rounded-control px-3 text-md font-semibold text-white/90 hover:bg-white/10 hover:text-white sm:inline-flex">
+                  Ingresar
+                </NavLink>
+                <NavLink to="/registro" className="inline-flex min-h-11 items-center rounded-control bg-accent px-4 text-md font-semibold text-primary transition-colors hover:bg-accent/85">
+                  Crear cuenta
+                </NavLink>
+              </>
+            )}
+          </div>
         </div>
       </header>
-      {/* tabIndex -1: destino del skip link y del foco cuando un diálogo se cierra y su disparador ya no existe. */}
-      <main id="contenido" tabIndex={-1} className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 focus:outline-none">
-        <Outlet />
-      </main>
-      <footer className="border-t border-primary/10 bg-white">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs text-primary/70">
-          <p>Milo · MVP educativo · Pagos y emails simulados · Atención 100 % presencial en el local.</p>
-          <Link to="/politica-de-privacidad" className="text-secondary-strong underline">
-            Política de Privacidad (Ley 25.326)
-          </Link>
-        </div>
-      </footer>
+
+      <div className={`flex flex-1 flex-col pt-header ${conSidebar ? 'pb-nav-inferior lg:pb-0 lg:pl-sidebar' : 'pb-nav-inferior md:pb-0'}`}>
+        {/* tabIndex -1: destino del skip link y del foco cuando un diálogo se cierra y su disparador ya no existe. */}
+        <main id="contenido" tabIndex={-1} className="mx-auto w-full max-w-300 flex-1 px-4 py-6 focus:outline-none sm:px-6 sm:py-8 lg:px-8">
+          <Outlet />
+        </main>
+        <footer className="border-t border-borde bg-white">
+          <div className="mx-auto flex max-w-300 flex-wrap items-center justify-between gap-3 px-4 py-5 text-sm text-primary/75 sm:px-6 lg:px-8">
+            <p>Milo · MVP educativo · Pagos y emails simulados · Atención 100 % presencial en el local.</p>
+            <Link to="/politica-de-privacidad" className="font-semibold text-secondary-strong underline underline-offset-2">
+              Política de Privacidad (Ley 25.326)
+            </Link>
+          </div>
+        </footer>
+      </div>
+
+      <NavegacionInferior items={items} ocultarDesde={conSidebar ? 'lg' : 'md'} />
     </div>
   );
 }

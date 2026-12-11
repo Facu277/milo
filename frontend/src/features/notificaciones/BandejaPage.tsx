@@ -1,4 +1,4 @@
-import { BellRing, ChevronLeft, ChevronRight, Eye, Mail, ShieldAlert } from 'lucide-react';
+import { BellRing, ChevronLeft, ChevronRight, Eye, Mail, MailOpen, ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useNotificaciones, useSimularRecordatorio } from '../../api/notificaciones';
@@ -46,8 +46,8 @@ export function BandejaPage() {
           auditoria
             ? 'Volumen de notificaciones de toda la plataforma. Por privacidad ves el destinatario enmascarado y sin el contenido.'
             : rol === 'ADMIN'
-              ? 'Emails que Milo envió a los clientes de tu negocio (simulación: no salen a Internet).'
-              : 'Los emails que te envió Milo. Los botones funcionan como en un email real.'
+              ? 'Emails que Milo envió a los clientes de tu negocio (simulación: no salen a Internet). Tocá uno de la lista para leerlo.'
+              : 'Los emails que te envió Milo. Tocá uno de la lista para leerlo: sus botones funcionan como en un email real.'
         }
         acciones={rol === 'ADMIN' ? <SimularRecordatorio /> : undefined}
       />
@@ -61,10 +61,12 @@ export function BandejaPage() {
       ) : notificaciones.error ? (
         <ErrorAlert error={notificaciones.error} reintentar={() => void notificaciones.refetch()} />
       ) : lista.length === 0 ? (
-        <Vacio titulo="No hay emails en la bandeja.">Cuando se confirme, recuerde o cancele un turno, el email aparece acá.</Vacio>
+        <Vacio titulo="No hay emails en la bandeja." icono={MailOpen}>
+          Cuando se confirme, recuerde o cancele un turno, el email aparece acá.
+        </Vacio>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-[22rem_1fr]">
-          <Card className="p-0">
+        <div className="grid gap-5 lg:grid-cols-[24rem_minmax(0,1fr)]">
+          <Card className="overflow-hidden p-0 sm:p-0">
             <ul aria-label="Emails" className="max-h-[36rem] divide-y divide-primary/10 overflow-y-auto">
               {lista.map((n) => {
                 const activo = seleccionada?.id === n.id;
@@ -74,14 +76,14 @@ export function BandejaPage() {
                       type="button"
                       onClick={() => setSeleccionId(n.id)}
                       aria-current={activo ? 'true' : undefined}
-                      className={`w-full px-4 py-3 text-left ${activo ? 'bg-secondary/10' : 'hover:bg-primary/5'}`}
+                      className={`relative w-full px-4 py-4 text-left transition-colors ${activo ? 'bg-secondary/10 before:absolute before:inset-y-0 before:left-0 before:w-1 before:bg-secondary' : 'hover:bg-primary/5'}`}
                     >
                       <span className="flex items-center justify-between gap-2">
                         <Badge tono={TIPO[n.tipoEvento]?.tono ?? 'neutro'}>{TIPO[n.tipoEvento]?.texto ?? n.tipoEvento}</Badge>
-                        <span className="text-xs text-primary/70">{formatFechaHora(n.enviadoAt)}</span>
+                        <span className="text-xs text-primary/75">{formatFechaHora(n.enviadoAt)}</span>
                       </span>
-                      <span className="mt-1 block truncate text-sm font-medium">{n.asunto}</span>
-                      <span className="block truncate text-xs text-primary/70">
+                      <span className="mt-2 block truncate text-md font-semibold">{n.asunto}</span>
+                      <span className="block truncate text-sm text-primary/75">
                         {n.destinatarioEmail} · {n.negocioNombre}
                       </span>
                     </button>
@@ -89,11 +91,11 @@ export function BandejaPage() {
                 );
               })}
             </ul>
-            <div className="flex items-center justify-between border-t border-primary/10 px-3 py-2 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-borde px-3 py-2 text-sm">
               <Button variante="fantasma" tamanio="sm" disabled={pagina === 0} onClick={() => setPagina((p) => p - 1)} icono={<ChevronLeft className="size-4" aria-hidden />}>
                 Anterior
               </Button>
-              <span className="text-xs text-primary/70" aria-live="polite">
+              <span className="text-center text-sm text-primary/75" aria-live="polite">
                 Página {(notificaciones.data?.pagina ?? 0) + 1} de {Math.max(1, notificaciones.data?.totalPaginas ?? 1)} · {notificaciones.data?.totalElementos ?? 0} emails
               </span>
               <Button variante="fantasma" tamanio="sm" disabled={pagina + 1 >= (notificaciones.data?.totalPaginas ?? 1)} onClick={() => setPagina((p) => p + 1)}>
@@ -112,8 +114,8 @@ function DetalleEmail({ n, puedeAccionar, auditoria }: { n: Notificacion; puedeA
   return (
     <Card className="min-w-0 space-y-4">
       <div>
-        <h2 className="text-lg font-semibold">{n.asunto}</h2>
-        <dl className="mt-1 grid gap-x-4 text-sm text-primary/80 sm:grid-cols-2">
+        <h2 className="text-2xl font-bold">{n.asunto}</h2>
+        <dl className="mt-2 grid gap-x-4 gap-y-1 text-md text-primary/80 sm:grid-cols-2">
           <div>
             <dt className="inline text-primary/70">Para: </dt>
             <dd className="inline">{n.destinatarioEmail}</dd>
@@ -151,12 +153,12 @@ function DetalleEmail({ n, puedeAccionar, auditoria }: { n: Notificacion; puedeA
 function AccionesEmail({ acciones, habilitadas }: { acciones: AccionNotificacion[]; habilitadas: boolean }) {
   const navigate = useNavigate();
   return (
-    <div className="space-y-2 border-t border-primary/10 pt-3">
-      <p className="flex items-center gap-1 text-sm font-semibold">
-        <Mail className="size-4" aria-hidden /> Botones del email
+    <div className="space-y-3 border-t border-borde pt-4">
+      <p className="flex items-center gap-2 text-lg font-bold">
+        <Mail className="size-5" aria-hidden /> Botones del email
       </p>
       {acciones.map((a) => a.advertencia && (
-        <p key={`adv-${a.tipo}`} className="rounded-md bg-danger/10 px-3 py-2 text-sm font-semibold text-danger-strong">
+        <p key={`adv-${a.tipo}`} className="rounded-control bg-danger-suave px-4 py-3 text-md font-semibold text-danger-strong">
           {a.advertencia}
         </p>
       ))}
@@ -176,7 +178,7 @@ function AccionesEmail({ acciones, habilitadas }: { acciones: AccionNotificacion
           );
         })}
       </div>
-      {!habilitadas && <p className="text-xs text-primary/70">Solo el cliente destinatario puede usar estos botones desde su cuenta.</p>}
+      {!habilitadas && <p className="text-sm text-primary/75">Solo el cliente destinatario puede usar estos botones desde su cuenta.</p>}
     </div>
   );
 }
@@ -189,7 +191,7 @@ function SimularRecordatorio() {
         Simular disparo recordatorio 48 hs
       </Button>
       {/* La región vive desde el inicio: si se inserta junto con el texto, NVDA/JAWS pueden no anunciarlo. */}
-      <p role="status" className="text-xs text-primary/70">
+      <p role="status" className="max-w-sm text-right text-sm text-primary/75">
         {simular.data &&
           `Ventana evaluada: ${simular.data.candidatos} candidatos · ${simular.data.enviados} enviados · ${simular.data.omitidos} ya tenían recordatorio.`}
       </p>

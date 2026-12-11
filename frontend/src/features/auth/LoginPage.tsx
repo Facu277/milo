@@ -1,4 +1,4 @@
-import { Briefcase, Crown, LogIn, Scissors, User } from 'lucide-react';
+import { ArrowRight, Briefcase, Crown, LogIn, MousePointerClick, Scissors, User } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useLogin } from '../../api/auth';
@@ -7,18 +7,36 @@ import { sessionStore } from '../../auth/session';
 import { rutaInicioPorRol, useAuth } from '../../auth/useAuth';
 import { Alert } from '../../components/ui/Alert';
 import { Button } from '../../components/ui/Button';
-import { Card } from '../../components/ui/Card';
+import { Card, PageHeader } from '../../components/ui/Card';
 import { ErrorAlert } from '../../components/ui/Estados';
 import { Input } from '../../components/ui/Field';
 import { MOSTRAR_LOGIN_DEMO } from '../../lib/config';
 import { CUENTAS_DEMO_EXTRA, CUENTAS_DEMO_PRINCIPALES, type CuentaDemo } from './cuentasDemo';
 
 const ICONO_ROL: Record<Rol, ReactNode> = {
-  OWNER: <Crown className="size-5" aria-hidden />,
-  ADMIN: <Briefcase className="size-5" aria-hidden />,
-  EMPLEADO: <Scissors className="size-5" aria-hidden />,
-  CLIENTE: <User className="size-5" aria-hidden />,
+  OWNER: <Crown className="size-6" aria-hidden />,
+  ADMIN: <Briefcase className="size-6" aria-hidden />,
+  EMPLEADO: <Scissors className="size-6" aria-hidden />,
+  CLIENTE: <User className="size-6" aria-hidden />,
 };
+
+/** Fondo del ícono de cada rol (decorativo; el rol siempre se lee en el texto). */
+const TONO_ROL: Record<Rol, string> = {
+  OWNER: 'bg-primary text-accent',
+  ADMIN: 'bg-secondary/15 text-secondary-strong',
+  EMPLEADO: 'bg-warning/15 text-warning-strong',
+  CLIENTE: 'bg-accent/15 text-accent-strong',
+};
+
+/** Qué puede hacer cada rol, para elegir la cuenta demo sin leer la documentación. */
+const QUE_HACE: Record<Rol, string> = {
+  OWNER: 'Supervisá todos los negocios y sus métricas.',
+  ADMIN: 'Gestioná servicios, equipo, agendas y turnos.',
+  EMPLEADO: 'Atendé tu agenda del día y marcá cada turno.',
+  CLIENTE: 'Reservá, pagá y reprogramá tus turnos.',
+};
+
+const NOMBRE_ROL: Record<Rol, string> = { OWNER: 'Owner', ADMIN: 'Admin', EMPLEADO: 'Empleado', CLIENTE: 'Cliente' };
 
 const AVISO_CIERRE: Record<string, string> = {
   expirada: 'Tu sesión expiró. Volvé a iniciar sesión.',
@@ -71,78 +89,97 @@ export function LoginPage() {
   };
 
   return (
-    <div className="mx-auto grid max-w-5xl gap-6 lg:grid-cols-2">
-      <Card>
-        <h1 className="text-2xl font-bold">Ingresar a Milo</h1>
-        <p className="mt-1 text-sm text-primary/70">Un único acceso para clientes, equipos de los negocios y el owner de la plataforma.</p>
-        {motivo && AVISO_CIERRE[motivo] && (
-          <Alert tipo="advertencia" className="mt-4">
-            {AVISO_CIERRE[motivo]}
-            {estado?.mensajeSupresion && <p className="mt-1">{estado.mensajeSupresion}</p>}
-          </Alert>
-        )}
-        <form onSubmit={onSubmit} className="mt-5 space-y-4" noValidate>
-          <Input etiqueta="Email" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
-          <Input etiqueta="Contraseña" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-          <ErrorAlert error={login.error} titulo="No pudimos iniciar sesión" />
-          <Button type="submit" className="w-full" cargando={login.isPending && !cuentaEnCurso} disabled={!email || !password || login.isPending} icono={<LogIn className="size-4" aria-hidden />}>
-            Ingresar
-          </Button>
-        </form>
-        <p className="mt-4 text-sm text-primary/70">
-          ¿No tenés cuenta?{' '}
-          <Link to="/registro" state={location.state} className="font-medium text-secondary-strong underline">
-            Registrate como cliente
-          </Link>{' '}
-          o{' '}
-          <Link to="/registro-negocio" className="font-medium text-secondary-strong underline">
-            registrá tu negocio
-          </Link>
-          .
-        </p>
-        <p className="mt-2 text-xs text-primary/70">Por seguridad, la sesión se guarda solo en memoria: si recargás la página tenés que volver a ingresar.</p>
-      </Card>
-
-      {MOSTRAR_LOGIN_DEMO && (
-        <Card>
-          <h2 className="text-lg font-semibold">Acceso rápido con cuentas demo</h2>
-          <p className="mt-1 text-sm text-primary/70">Datos ficticios del entorno de desarrollo (docs/05). Un clic y entrás con ese rol.</p>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            {CUENTAS_DEMO_PRINCIPALES.map((c) => (
-              <button
-                key={c.email}
-                type="button"
-                onClick={() => ingresarDemo(c)}
-                disabled={login.isPending}
-                className="flex items-start gap-3 rounded-lg border border-primary/15 p-3 text-left hover:border-accent hover:bg-accent/5 disabled:opacity-60"
-              >
-                <span className="rounded-md bg-primary p-2 text-accent">{ICONO_ROL[c.rol]}</span>
-                <span className="min-w-0">
-                  <span className="block text-sm font-semibold">{cuentaEnCurso === c.email ? 'Ingresando…' : `Entrar como ${c.rol === 'EMPLEADO' ? 'Empleado' : c.rol.charAt(0) + c.rol.slice(1).toLowerCase()}`}</span>
-                  <span className="block truncate text-xs text-primary/70">{c.nombre}</span>
-                  <span className="block truncate text-xs text-primary/70">{c.detalle}</span>
-                </span>
-              </button>
-            ))}
-          </div>
-          <details className="mt-4">
-            <summary className="cursor-pointer text-sm font-medium text-secondary-strong">Otras cuentas demo</summary>
-            <ul className="mt-2 divide-y divide-primary/10">
-              {CUENTAS_DEMO_EXTRA.map((c) => (
-                <li key={c.email} className="flex items-center justify-between gap-2 py-2">
-                  <span className="min-w-0 text-sm">
-                    <span className="font-medium">{c.nombre}</span>
-                    <span className="block truncate text-xs text-primary/70">{c.detalle}</span>
-                  </span>
-                  <Button variante="secundario" tamanio="sm" onClick={() => ingresarDemo(c)} disabled={login.isPending} cargando={cuentaEnCurso === c.email}>
-                    Entrar
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          </details>
-        </Card>
+    <div className="mx-auto max-w-6xl">
+      <PageHeader
+        titulo="Ingresá a Milo"
+        descripcion={
+          MOSTRAR_LOGIN_DEMO
+            ? 'Probá Milo en un clic con una cuenta demo, o ingresá con tu email y contraseña.'
+            : 'Un único acceso para clientes, equipos de los negocios y el owner de la plataforma.'
+        }
+      />
+      {motivo && AVISO_CIERRE[motivo] && (
+        <Alert tipo="advertencia" className="mb-6">
+          {AVISO_CIERRE[motivo]}
+          {estado?.mensajeSupresion && <p className="mt-1">{estado.mensajeSupresion}</p>}
+        </Alert>
       )}
+      <div className={`grid gap-6 ${MOSTRAR_LOGIN_DEMO ? 'lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]' : 'mx-auto max-w-xl'}`}>
+        {MOSTRAR_LOGIN_DEMO && (
+          <section aria-labelledby="titulo-demo" className="relative isolate overflow-hidden rounded-card border border-borde bg-white p-5 shadow-card sm:p-6">
+            <div aria-hidden className="absolute inset-x-0 top-0 h-1.5 bg-linear-to-r from-accent to-secondary" />
+            <p className="inline-flex items-center gap-2 rounded-full bg-accent-suave px-3 py-1 text-sm font-semibold text-accent-strong">
+              <MousePointerClick className="size-4" aria-hidden /> Recomendado para probar
+            </p>
+            <h2 id="titulo-demo" className="mt-3 text-2xl font-bold">
+              Probá Milo con un clic
+            </h2>
+            <p className="mt-1 text-md text-primary/75">Elegí un rol y entrás con datos ficticios del entorno de desarrollo (docs/05).</p>
+            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+              {CUENTAS_DEMO_PRINCIPALES.map((c) => (
+                <button
+                  key={c.email}
+                  type="button"
+                  onClick={() => ingresarDemo(c)}
+                  disabled={login.isPending}
+                  className="group flex min-h-28 items-start gap-3 rounded-control border-2 border-borde bg-white p-4 text-left transition duration-200 hover:-translate-y-0.5 hover:border-accent hover:shadow-card-hover disabled:translate-y-0 disabled:opacity-60"
+                >
+                  <span className={`flex size-12 shrink-0 items-center justify-center rounded-control ${TONO_ROL[c.rol]}`}>{ICONO_ROL[c.rol]}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center justify-between gap-2 text-lg font-bold">
+                      {cuentaEnCurso === c.email ? 'Ingresando…' : `Entrar como ${NOMBRE_ROL[c.rol]}`}
+                      <ArrowRight className="size-5 shrink-0 text-primary/50 transition-transform group-hover:translate-x-0.5" aria-hidden />
+                    </span>
+                    <span className="mt-0.5 block text-sm font-semibold">{c.nombre}</span>
+                    <span className="block text-sm text-primary/75">{QUE_HACE[c.rol]}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+            <details className="mt-5 rounded-control border border-borde">
+              <summary className="flex min-h-12 cursor-pointer items-center px-4 text-md font-semibold text-secondary-strong">Ver otras cuentas demo</summary>
+              <ul className="divide-y divide-primary/10 border-t border-borde px-4">
+                {CUENTAS_DEMO_EXTRA.map((c) => (
+                  <li key={c.email} className="flex items-center justify-between gap-3 py-3">
+                    <span className="min-w-0">
+                      <span className="block text-md font-semibold">{c.nombre}</span>
+                      <span className="block text-sm text-primary/75">{c.detalle}</span>
+                    </span>
+                    <Button variante="secundario" tamanio="sm" onClick={() => ingresarDemo(c)} disabled={login.isPending} cargando={cuentaEnCurso === c.email}>
+                      Entrar
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          </section>
+        )}
+
+        <Card>
+          <h2 className="text-2xl font-bold">Ingresar con tu cuenta</h2>
+          <p className="mt-1 text-md text-primary/75">Usá el email y la contraseña con los que te registraste.</p>
+          <form onSubmit={onSubmit} className="mt-5 space-y-5" noValidate>
+            <Input etiqueta="Email" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
+            <Input etiqueta="Contraseña" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+            <ErrorAlert error={login.error} titulo="No pudimos iniciar sesión" />
+            <Button type="submit" variante="primario" tamanio="lg" className="w-full" cargando={login.isPending && !cuentaEnCurso} disabled={!email || !password || login.isPending} icono={<LogIn className="size-5" aria-hidden />}>
+              Ingresar
+            </Button>
+          </form>
+          <p className="mt-5 text-md text-primary/75">
+            ¿No tenés cuenta?{' '}
+            <Link to="/registro" state={location.state} className="font-semibold text-secondary-strong underline underline-offset-2">
+              Registrate como cliente
+            </Link>{' '}
+            o{' '}
+            <Link to="/registro-negocio" className="font-semibold text-secondary-strong underline underline-offset-2">
+              registrá tu negocio
+            </Link>
+            .
+          </p>
+          <p className="mt-3 text-sm text-primary/75">Por seguridad, la sesión se guarda solo en memoria: si recargás la página tenés que volver a ingresar.</p>
+        </Card>
+      </div>
     </div>
   );
 }
