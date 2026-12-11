@@ -47,6 +47,17 @@ Este dataset debe cargarse automáticamente al iniciar el backend en perfil `dev
 
 ---
 
+### 3.1. Asignación Empleado ↔ Servicio (`empleado_servicio`, V3)
+
+* **Sofía Méndez:** SRV-01 Limpieza Facial Profunda, SRV-03 Lifting de Pestañas
+* **Camila Rojas:** SRV-02 Manicuría Semipermanente
+* **Lucas Sosa:** SRV-04 Corte Clásico + Barba, SRV-05 Corte Degradé (Fade, 40 min)
+* **Diego Pereyra (Admin que presta):** SRV-05 Corte Degradé (Fade), SRV-04 Corte Clásico + Barba (55 min)
+
+Cada par tiene al menos una agenda (mar-sáb en la barbería) con su duración personalizada.
+
+---
+
 ## 4. Turnos Precargados
 
 * `TRN-101`: Juan Ignacio Pérez con Sofía Méndez — Limpieza Facial Profunda — Mañana 10:00 hs — `CONFIRMADO` — `$ 28.500` (Mercado Pago)

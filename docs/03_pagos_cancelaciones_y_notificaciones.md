@@ -34,7 +34,9 @@ Cada evento guarda un registro en la tabla `notificaciones_simuladas` consultabl
    * **Asunto:** `Confirmación de tu turno en [Nombre Negocio] — [Servicio]`
    * **Contenido:** Resumen del servicio comprado, monto abonado (`ARS $`), medio de pago, fecha, hora exacta, empleado asignado, dirección del local y cláusula resumida de política de 48 hs / no reembolso.
 2. **Email 2 — Recordatorio Unificado de Asistencia (48 horas antes del turno):**
-   * **Disparador:** Scheduler automático (`@Scheduled`) o botón manual en el MVP *"Simular disparo recordatorio 48 hs"*.
+   * **Disparador:** Scheduler automático cada hora (`@Scheduled(cron = "0 0 * * * *")`) que toma los turnos `CONFIRMADO` cuyo inicio cae en la ventana `(now + 48 h, now + 49 h]`, o botón manual en el MVP *"Simular disparo recordatorio 48 hs"*.
+   * **Por qué esa ventana:** el email siempre sale con al menos 48 hs de anticipación, así el botón `[Reprogramar Turno]` sigue cumpliendo la regla de `≥ 48 hs` al momento de recibirlo.
+   * **Sin duplicados:** se envía como máximo un `RECORDATORIO_48HS` por `turno_id` (verificado en el servicio y respaldado por la base).
    * **Asunto:** `Recordatorio: Tu turno en [Nombre Negocio] es en 48 horas`
    * **Contenido:** Detalle completo de fecha, hora, profesional y dirección del local + botones de acción:
      * `[Reprogramar Turno]`: Redirige al selector de fechas/horarios disponibles del negocio.

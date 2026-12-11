@@ -34,7 +34,7 @@
 com.milo
 ├── config/          # SecurityConfig, JwtFilter, CorsConfig, OpenApiConfig
 ├── domain/
-│   ├── entity/      # Entidades JPA (Owner, Negocio, Servicio, UsuarioNegocio, AgendaEmpleado, Cliente, ClienteNegocio, Turno, NotificacionSimulada)
+│   ├── entity/      # Entidades JPA (Owner, Negocio, Servicio, UsuarioNegocio, AgendaEmpleado, EmpleadoServicio, Cliente, ClienteNegocio, Turno, NotificacionSimulada)
 │   └── enums/       # RolSistema, EstadoNegocio, EstadoTurno, MetodoPago, TipoNotificacion
 ├── repository/      # Spring Data JPA Repositories con filtros por negocioId
 ├── dto/             # Records Java 21 para Request / Response con Bean Validation (@NotNull, @Email, @AssertTrue)
@@ -50,7 +50,7 @@ com.milo
 │   ├── NotificacionSimuladaService.java
 │   ├── MetricasAdminService.java
 │   └── PrivacidadArcoService.java
-├── scheduler/       # LiberacionBloqueosScheduler (15 min) y Recordatorio48HsScheduler
+├── scheduler/       # LiberacionBloqueosScheduler (cada 60 s, bloqueos de 15 min) y Recordatorio48HsScheduler (cada hora, ventana 48-49 h)
 ├── controller/      # REST Controllers (/api/v1/...)
 └── exception/       # GlobalExceptionHandler (@RestControllerAdvice) y excepciones de dominio
 ```
