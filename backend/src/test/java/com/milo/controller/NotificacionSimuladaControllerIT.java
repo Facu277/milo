@@ -1,6 +1,10 @@
 package com.milo.controller;
 
 import static com.milo.support.SeedIds.*;
+import static org.hamcrest.Matchers.empty;
+import static org.hamcrest.Matchers.everyItem;
+import static org.hamcrest.Matchers.matchesPattern;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -48,10 +52,13 @@ class NotificacionSimuladaControllerIT extends ControllerIntegracionTestBase {
     }
 
     @Test
-    void ownerVeTodaLaBandeja() throws Exception {
+    void ownerVeTodaLaBandejaSoloComoAuditoriaSinDatosDelCliente() throws Exception {
         ejecutar(get("/api/v1/notificaciones-simuladas"), tokenOwner())
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalElementos").value(3));
+                .andExpect(jsonPath("$.totalElementos").value(3))
+                .andExpect(jsonPath("$.contenido[*].destinatarioEmail", everyItem(matchesPattern("^.\\*\\*\\*@.+$"))))
+                .andExpect(jsonPath("$.contenido[*].cuerpoHtml", everyItem(nullValue())))
+                .andExpect(jsonPath("$.contenido[*].acciones", everyItem(empty())));
     }
 
     private void insertar(UUID negocioId, UUID turnoId, String destinatario) {
