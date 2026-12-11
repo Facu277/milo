@@ -1,6 +1,7 @@
 package com.milo.controller;
 
 import com.milo.dto.pago.ComprobanteTransferenciaRequest;
+import com.milo.dto.pago.DatosTransferenciaResponse;
 import com.milo.dto.pago.PagoMercadoPagoRequest;
 import com.milo.dto.pago.PagoResponse;
 import com.milo.service.PagoSimuladoService;
@@ -9,6 +10,8 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -30,6 +33,16 @@ public class PagoSimuladoController {
     @PostMapping("/mercadopago/simular")
     public PagoResponse simularMercadoPago(@Valid @RequestBody PagoMercadoPagoRequest request) {
         return pagoSimuladoService.pagarConMercadoPago(request);
+    }
+
+    /**
+     * CBU, alias, nombre del negocio y monto para transferir. Solo el titular de un turno
+     * {@code PENDIENTE_PAGO} con bloqueo vigente; 409 {@code TRANSFERENCIA_NO_DISPONIBLE} si el
+     * negocio no tiene CBU ni alias (la UI ofrece solo Mercado Pago).
+     */
+    @GetMapping("/transferencia/datos/{turnoId}")
+    public DatosTransferenciaResponse datosTransferencia(@PathVariable UUID turnoId) {
+        return pagoSimuladoService.datosTransferencia(turnoId);
     }
 
     /** Comprobante por metadatos JSON ({@code nombreArchivo}, {@code tipoContenido}). */

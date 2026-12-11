@@ -24,16 +24,19 @@ import com.milo.domain.enums.EstadoTurno;
 import com.milo.domain.enums.MetodoPago;
 import com.milo.domain.enums.RolSistema;
 import com.milo.dto.pago.ComprobanteTransferenciaRequest;
+import com.milo.dto.pago.DatosTransferenciaResponse;
 import com.milo.dto.pago.PagoMercadoPagoRequest;
 import com.milo.dto.pago.PagoResponse;
 import com.milo.dto.pago.ResultadoPagoSimulado;
 import com.milo.exception.BloqueoExpiradoException;
+import com.milo.exception.ConflictoException;
 import com.milo.exception.MiloException;
 import com.milo.exception.RecursoNoEncontradoException;
 import com.milo.exception.ReglaNegocioException;
 import com.milo.exception.SolicitudInvalidaException;
 import com.milo.repository.ClienteNegocioRepository;
 import com.milo.repository.TurnoRepository;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
@@ -47,11 +50,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
 
 @ExtendWith(MockitoExtension.class)
 class PagoSimuladoServiceTest {
@@ -86,6 +91,8 @@ class PagoSimuladoServiceTest {
         lenient().when(authContext.usuarioActual())
                 .thenReturn(new UsuarioAutenticado(cliente.getId(), cliente.getEmail(), RolSistema.CLIENTE, null));
         lenient().when(turnoRepository.bloquearDeCliente(turno.getId(), cliente.getId())).thenReturn(Optional.of(turno));
+        lenient().when(turnoRepository.findConDetalleByIdAndClienteId(turno.getId(), cliente.getId()))
+                .thenReturn(Optional.of(turno));
         lenient().when(turnoService.aResponse(any(Turno.class)))
                 .thenAnswer(inv -> TurnoMapper.aResponse(inv.getArgument(0), CLOCK.instant(), Duration.ofHours(48),
                         TurnoMapper.Vista.TITULAR));
@@ -235,6 +242,25 @@ class PagoSimuladoServiceTest {
     @Nested
     class Transferencia {
 
+        @BeforeEach
+        void cuentaDelNegocio() {
+            negocio.setCbuAlias("ESTETICA.BELGRANO.MP");
+        }
+
+        @Test
+        void negocioSinCbuNiAliasRechazaElComprobanteSinConfirmar() {
+            negocio.setCbu(null);
+            negocio.setCbuAlias("  ");
+
+            assertThatThrownBy(() -> service.registrarComprobanteTransferencia(comprobante("c.pdf", null)))
+                    .isInstanceOf(ConflictoException.class)
+                    .extracting(e -> ((MiloException) e).getCodigo())
+                    .isEqualTo(PagoSimuladoService.CODIGO_TRANSFERENCIA_NO_DISPONIBLE);
+            assertThat(turno.getEstado()).isEqualTo(EstadoTurno.PENDIENTE_PAGO);
+            assertThat(turno.getComprobanteUrl()).isNull();
+            verifyNoInteractions(notificacionService);
+        }
+
         @Test
         void comprobanteConfirmaYGuardaLaReferenciaDelArchivo() {
             when(clienteNegocioRepository.existsById(any())).thenReturn(false);
@@ -310,6 +336,136 @@ class PagoSimuladoServiceTest {
         void nombreNuloEsSolicitudInvalida() {
             assertThatThrownBy(() -> PagoSimuladoService.validarArchivo(null, null))
                     .isInstanceOf(SolicitudInvalidaException.class);
+        }
+    }
+
+    @Nested
+    class DatosTransferencia {
+
+        @BeforeEach
+        void cuentaDelNegocio() {
+            negocio.setCbu("0000003100045892104412");
+            negocio.setCbuAlias("ESTETICA.BELGRANO.MP");
+        }
+
+        private void verificarSoloLectura() {
+            verify(turnoRepository, never()).save(any());
+            verify(turnoRepository, never()).bloquearDeCliente(any(), any());
+            verify(clienteNegocioRepository, never()).save(any());
+            verifyNoInteractions(notificacionService);
+        }
+
+        @Test
+        void titularConBloqueoVigenteRecibeCbuAliasNegocioYMontoSinModificarElTurno() {
+            DatosTransferenciaResponse r = service.datosTransferencia(turno.getId());
+
+            assertThat(r.turnoId()).isEqualTo(turno.getId());
+            assertThat(r.codigoReserva()).isEqualTo("TRN-ABC234");
+            assertThat(r.negocioNombre()).isEqualTo(negocio.getNombre());
+            assertThat(r.cbu()).isEqualTo("0000003100045892104412");
+            assertThat(r.cbuAlias()).isEqualTo("ESTETICA.BELGRANO.MP");
+            assertThat(r.montoArs()).isEqualByComparingTo(new BigDecimal("15000.00"));
+            assertThat(r.bloqueoExpiraEn()).isEqualTo(AHORA.plusMinutes(10));
+            assertThat(turno.getEstado()).isEqualTo(EstadoTurno.PENDIENTE_PAGO);
+            assertThat(turno.getBloqueoExpiraEn()).isEqualTo(AHORA.plusMinutes(10));
+            verificarSoloLectura();
+        }
+
+        @Test
+        void soloAliasAlcanzaYElCbuVieneNulo() {
+            negocio.setCbu(null);
+
+            DatosTransferenciaResponse r = service.datosTransferencia(turno.getId());
+
+            assertThat(r.cbu()).isNull();
+            assertThat(r.cbuAlias()).isEqualTo("ESTETICA.BELGRANO.MP");
+        }
+
+        @Test
+        void soloCbuAlcanzaYUnAliasEnBlancoVieneNulo() {
+            negocio.setCbuAlias("   ");
+
+            DatosTransferenciaResponse r = service.datosTransferencia(turno.getId());
+
+            assertThat(r.cbu()).isEqualTo("0000003100045892104412");
+            assertThat(r.cbuAlias()).isNull();
+        }
+
+        @Test
+        void turnoDeOtroClienteOInexistenteResponde404() {
+            UUID ajeno = UUID.randomUUID();
+            when(turnoRepository.findConDetalleByIdAndClienteId(ajeno, cliente.getId())).thenReturn(Optional.empty());
+
+            assertThatThrownBy(() -> service.datosTransferencia(ajeno))
+                    .isInstanceOf(RecursoNoEncontradoException.class);
+            verificarSoloLectura();
+        }
+
+        @Test
+        void bloqueoVencidoLanzaElMismoErrorQueElPago() {
+            turno.setBloqueoExpiraEn(AHORA.minusSeconds(1));
+
+            assertThatThrownBy(() -> service.datosTransferencia(turno.getId()))
+                    .isInstanceOf(BloqueoExpiradoException.class)
+                    .extracting(e -> ((MiloException) e).getCodigo()).isEqualTo(BloqueoExpiradoException.CODIGO);
+            verificarSoloLectura();
+        }
+
+        @Test
+        void bloqueoQueVenceEnEsteMismoInstanteSigueVigente() {
+            turno.setBloqueoExpiraEn(AHORA);
+
+            assertThat(service.datosTransferencia(turno.getId()).cbuAlias()).isEqualTo("ESTETICA.BELGRANO.MP");
+        }
+
+        @ParameterizedTest
+        @EnumSource(value = EstadoTurno.class, names = "PENDIENTE_PAGO", mode = EnumSource.Mode.EXCLUDE)
+        void turnoQueNoEstaPendienteDePagoSeRechazaComoEnElPago(EstadoTurno estado) {
+            turno.setEstado(estado);
+
+            assertThatThrownBy(() -> service.datosTransferencia(turno.getId()))
+                    .isInstanceOf(ReglaNegocioException.class)
+                    .extracting(e -> ((MiloException) e).getCodigo())
+                    .isEqualTo(PagoSimuladoService.CODIGO_TURNO_NO_PENDIENTE_PAGO);
+            verificarSoloLectura();
+        }
+
+        @Test
+        void negocioDeshabilitadoRechazaComoEnElPago() {
+            negocio.setEstado(EstadoNegocio.DESHABILITADO);
+
+            assertThatThrownBy(() -> service.datosTransferencia(turno.getId()))
+                    .isInstanceOf(ReglaNegocioException.class)
+                    .extracting(e -> ((MiloException) e).getCodigo())
+                    .isEqualTo(TurnoService.CODIGO_NEGOCIO_NO_DISPONIBLE);
+        }
+
+        @ParameterizedTest
+        @NullSource
+        @ValueSource(strings = {"", "   "})
+        void negocioSinCbuNiAliasResponde409TransferenciaNoDisponible(String vacio) {
+            negocio.setCbu(vacio);
+            negocio.setCbuAlias(vacio);
+
+            assertThatThrownBy(() -> service.datosTransferencia(turno.getId()))
+                    .isInstanceOf(ConflictoException.class)
+                    .satisfies(e -> {
+                        MiloException me = (MiloException) e;
+                        assertThat(me.getCodigo()).isEqualTo(PagoSimuladoService.CODIGO_TRANSFERENCIA_NO_DISPONIBLE);
+                        assertThat(me.getStatus()).isEqualTo(HttpStatus.CONFLICT);
+                    });
+            assertThat(turno.getEstado()).isEqualTo(EstadoTurno.PENDIENTE_PAGO);
+            verificarSoloLectura();
+        }
+
+        @Test
+        void bloqueoVencidoTienePrioridadSobreLaFaltaDeDatos() {
+            negocio.setCbu(null);
+            negocio.setCbuAlias(null);
+            turno.setBloqueoExpiraEn(AHORA.minusMinutes(1));
+
+            assertThatThrownBy(() -> service.datosTransferencia(turno.getId()))
+                    .isInstanceOf(BloqueoExpiradoException.class);
         }
     }
 }
