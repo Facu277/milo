@@ -8,7 +8,7 @@ Dado que **Milo** opera en la República Argentina y recolecta datos personales 
 
 1. **Consentimiento Libre, Expreso e Informado (Art. 5):**
    * Todo formulario de alta (registro de Negocio y registro de Cliente) exige marcar un checkbox obligatorio no pre-marcado (`aceptoLey25326 = true`) aceptando la Política de Privacidad.
-   * El backend rechaza con `400 Bad Request` cualquier intento de registro sin consentimiento expreso y guarda `fecha_consentimiento`.
+   * El backend rechaza con `400 Bad Request` cualquier intento de registro sin consentimiento expreso y guarda `fecha_consentimiento` (en `clientes` para clientes y en `negocios` para el alta de negocio).
 2. **Calidad y Minimización de Datos (Art. 4):**
    * Solo se solicitan datos estrictamente necesarios (`nombre_completo`, `email`, `telefono`, `dni` opcional). No se almacenan datos sensibles.
 3. **Finalidad y Confidencialidad Multi-Tenant (Arts. 4 y 10):**

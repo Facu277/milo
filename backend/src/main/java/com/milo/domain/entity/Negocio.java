@@ -19,6 +19,8 @@ import org.hibernate.annotations.CreationTimestamp;
 /**
  * Entidad raíz multi-tenant. Tabla {@code negocios}.
  * Si {@code estado = DESHABILITADO}, la BD exige {@code motivoSuspension} no vacío.
+ * El alta exige consentimiento Ley 25.326 ({@code aceptoLey25326 = true} y
+ * {@code fechaConsentimiento}); {@code cbu}, si se informa, debe tener 22 dígitos.
  */
 @Entity
 @Table(name = "negocios")
@@ -63,11 +65,23 @@ public class Negocio {
     @Column(name = "motivo_suspension")
     private String motivoSuspension;
 
+    /** Alias de transferencia (p. ej. {@code ESTETICA.BELGRANO.MP}). */
     @Column(name = "cbu_alias", length = 100)
     private String cbuAlias;
 
+    /** CBU de 22 dígitos; la BD lo valida con {@code ck_negocios_cbu}. */
+    @Column(name = "cbu", length = 22)
+    private String cbu;
+
     @Column(name = "mp_public_key", length = 255)
     private String mpPublicKey;
+
+    /** Consentimiento expreso Ley 25.326 art. 5; la BD exige {@code true}. */
+    @Column(name = "acepto_ley_25326", nullable = false)
+    private boolean aceptoLey25326;
+
+    @Column(name = "fecha_consentimiento", nullable = false)
+    private OffsetDateTime fechaConsentimiento;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
