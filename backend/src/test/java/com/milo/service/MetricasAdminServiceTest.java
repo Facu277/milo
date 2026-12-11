@@ -197,7 +197,9 @@ class MetricasAdminServiceTest {
 
             assertThat(e.facturacionTotal()).isEqualByComparingTo("35000.00");
             assertThat(e.reservasFacturables()).isEqualTo(3);
-            assertThat(e.ticketPromedio()).isEqualByComparingTo("11666.67");
+            // Por reserva confirmada: (10000 + 20000) / 2; t3 (cancelado con retención) suma a la
+            // facturación pero no al promedio.
+            assertThat(e.ticketPromedio()).isEqualByComparingTo("15000.00");
             assertThat(e.facturacionPeriodoAnterior()).isEqualByComparingTo("25000.00");
             assertThat(e.variacionPorcentual()).isEqualByComparingTo("40.00");
         }

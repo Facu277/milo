@@ -206,6 +206,36 @@ class ReglasTurnoTest {
         }
 
         @Test
+        void deadlockEnGetNextExceptionEncadenadoSeDetecta() {
+            SQLException primera = new SQLException("batch aborted", "25P02");
+            SQLException segunda = new SQLException("current transaction is aborted", "25P02");
+            primera.setNextException(segunda);
+            segunda.setNextException(new SQLException("deadlock detected", "40P01"));
+            assertThat(ReglasTurno.esDeadlock(new DataIntegrityViolationException("batch", primera))).isTrue();
+        }
+
+        @Test
+        void deadlockEnExcepcionSuprimidaSeDetecta() {
+            RuntimeException ex = new RuntimeException("rollback falló");
+            ex.addSuppressed(new SQLException("deadlock detected", "40P01"));
+            assertThat(ReglasTurno.esDeadlock(ex)).isTrue();
+        }
+
+        @Test
+        void deadlockEnJdbcExceptionDeHibernateSeDetecta() {
+            assertThat(ReglasTurno.esDeadlock(new org.hibernate.exception.LockAcquisitionException("x",
+                    new SQLException("deadlock detected", "40P01")))).isTrue();
+        }
+
+        @Test
+        void cadenaConCicloNoProvocaBucleInfinito() {
+            RuntimeException a = new RuntimeException("a");
+            RuntimeException b = new RuntimeException("b", a);
+            a.addSuppressed(b);
+            assertThat(ReglasTurno.esDeadlock(b)).isFalse();
+        }
+
+        @Test
         void recordatorioDuplicadoSeDetecta() {
             assertThat(ReglasTurno.esRecordatorioDuplicado(violacion("23505",
                     "duplicate key value violates unique constraint \"uk_notificaciones_recordatorio_48hs\""))).isTrue();

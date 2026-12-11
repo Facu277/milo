@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -25,4 +26,23 @@ public interface ClienteNegocioRepository extends JpaRepository<ClienteNegocio, 
 
     @Query("select count(cn) from ClienteNegocio cn where cn.negocio.id = :negocioId")
     long contarDeNegocio(@Param("negocioId") UUID negocioId);
+
+    // ------------------------------------------------------------------
+    // Derechos ARCO del propio cliente (PrivacidadArcoService)
+    // ------------------------------------------------------------------
+
+    /** Negocios con los que el cliente está vinculado (exportación ARCO), del más antiguo al más nuevo. */
+    @Query("select cn from ClienteNegocio cn join fetch cn.negocio "
+            + "where cn.cliente.id = :clienteId order by cn.primerTurnoAt")
+    List<ClienteNegocio> findVinculosDeCliente(@Param("clienteId") UUID clienteId);
+
+    /**
+     * Supresión ARCO: borra las notas internas que cada negocio registró sobre el cliente. El
+     * vínculo se conserva (historial contable del negocio, mostrado como "Usuario Anonimizado").
+     *
+     * @return cantidad de vínculos del cliente (todos se actualizan)
+     */
+    @Modifying(flushAutomatically = true)
+    @Query("update ClienteNegocio cn set cn.notasInternas = null where cn.id.clienteId = :clienteId")
+    int limpiarNotasDeCliente(@Param("clienteId") UUID clienteId);
 }

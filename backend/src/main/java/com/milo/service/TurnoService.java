@@ -39,7 +39,6 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -385,7 +384,9 @@ public class TurnoService {
      * Inserta/actualiza con flush inmediato y traduce el choque de horario detectado por la BD.
      *
      * @throws SlotNoDisponibleException (409) {@code uk_turnos_slot_activo} / {@code ex_turnos_sin_solapamiento}
-     *                                   o deadlock (40P01) entre reservas concurrentes del mismo rango
+     *                                   o deadlock (40P01) entre reservas concurrentes del mismo rango,
+     *                                   con cualquier envoltorio de Spring/Hibernate (se inspecciona el
+     *                                   SQLSTATE en toda la cadena de causas)
      */
     Turno guardar(Turno turno) {
         try {
@@ -397,16 +398,25 @@ public class TurnoService {
                         turno.getHoraInicio());
                 throw new SlotNoDisponibleException();
             }
-            throw ex;
-        } catch (PessimisticLockingFailureException ex) {
             if (ReglasTurno.esDeadlock(ex)) {
-                log.info("Deadlock entre reservas concurrentes empleado={} {} {}: se informa slot no disponible",
-                        turno.getEmpleado() != null ? turno.getEmpleado().getId() : null, turno.getFecha(),
-                        turno.getHoraInicio());
-                throw new SlotNoDisponibleException();
+                throw deadlockComoSlotNoDisponible(turno);
+            }
+            throw ex;
+        } catch (RuntimeException ex) {
+            // PessimisticLockingFailureException / CannotAcquireLockException, JpaSystemException,
+            // PersistenceException sin traducir, etc.: solo el 40P01 se reinterpreta.
+            if (ReglasTurno.esDeadlock(ex)) {
+                throw deadlockComoSlotNoDisponible(turno);
             }
             throw ex;
         }
+    }
+
+    private static SlotNoDisponibleException deadlockComoSlotNoDisponible(Turno turno) {
+        log.info("Deadlock entre reservas concurrentes empleado={} {} {}: se informa slot no disponible",
+                turno.getEmpleado() != null ? turno.getEmpleado().getId() : null, turno.getFecha(),
+                turno.getHoraInicio());
+        return new SlotNoDisponibleException();
     }
 
     /**
