@@ -1,0 +1,83 @@
+import { Plus } from 'lucide-react';
+import { useState } from 'react';
+import { useAdminAgendas, useAdminEmpleados, useEliminarFranjaAdmin, useGuardarFranjaAdmin, useNegocioConfig } from '../../api/admin';
+import type { AgendaFranja } from '../../api/types';
+import { Button } from '../../components/ui/Button';
+import { PageHeader } from '../../components/ui/Card';
+import { ErrorAlert, EstadoConsulta, Vacio } from '../../components/ui/Estados';
+import { Select } from '../../components/ui/Field';
+import { Modal } from '../../components/ui/Modal';
+import { AgendaFranjasLista } from './AgendaFranjasLista';
+import { FranjaForm } from './FranjaForm';
+
+export function AdminAgendasPage() {
+  const [empleadoId, setEmpleadoId] = useState('');
+  const empleados = useAdminEmpleados();
+  const config = useNegocioConfig();
+  const agendas = useAdminAgendas(empleadoId || null);
+  const guardar = useGuardarFranjaAdmin();
+  const eliminar = useEliminarFranjaAdmin();
+  const [editando, setEditando] = useState<{ franja: AgendaFranja | null; empleadoId: string } | null>(null);
+  const flexible = config.data ? !config.data.duracionDefinidaPorAdmin : false;
+  const empleadoForm = empleados.data?.find((e) => e.id === editando?.empleadoId);
+
+  const cerrar = () => {
+    setEditando(null);
+    guardar.reset();
+  };
+
+  return (
+    <div>
+      <PageHeader
+        titulo="Agendas del equipo"
+        descripcion="Días, franjas horarias e intervalos de cada prestador. Con ellos se calculan los horarios libres del portal."
+        acciones={
+          <div className="flex items-end gap-2">
+            <Select etiqueta="Prestador" value={empleadoId} onChange={(e) => setEmpleadoId(e.target.value)}>
+              <option value="">Todos</option>
+              {empleados.data?.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.nombreCompleto}
+                </option>
+              ))}
+            </Select>
+            <Button
+              variante="acento"
+              disabled={!empleadoId}
+              title={empleadoId ? undefined : 'Elegí un prestador para agregarle una franja'}
+              onClick={() => setEditando({ franja: null, empleadoId })}
+              icono={<Plus className="size-4" aria-hidden />}
+            >
+              Nueva franja
+            </Button>
+          </div>
+        }
+      />
+      <ErrorAlert error={eliminar.error} className="mb-4" />
+      <EstadoConsulta consulta={agendas} vacio={<Vacio titulo="No hay franjas cargadas.">{empleadoId ? 'Agregá la primera con “Nueva franja”.' : 'Elegí un prestador para agregarle franjas.'}</Vacio>}>
+        {(franjas) => (
+          <AgendaFranjasLista
+            franjas={franjas}
+            mostrarEmpleado={!empleadoId}
+            onEditar={(f) => setEditando({ franja: f, empleadoId: f.empleadoId })}
+            onEliminar={(f) => eliminar.mutate(f.id)}
+            eliminando={eliminar.isPending}
+          />
+        )}
+      </EstadoConsulta>
+      {editando && (
+        <Modal abierto titulo={`${editando.franja ? 'Editar' : 'Nueva'} franja · ${empleadoForm?.nombreCompleto ?? ''}`} onCerrar={cerrar}>
+          <FranjaForm
+            servicios={empleadoForm?.servicios ?? []}
+            inicial={editando.franja}
+            flexible={flexible}
+            guardando={guardar.isPending}
+            error={guardar.error}
+            onCancelar={cerrar}
+            onGuardar={(req) => guardar.mutate({ ...(editando.franja ? { id: editando.franja.id } : {}), empleadoId: editando.empleadoId, req }, { onSuccess: cerrar })}
+          />
+        </Modal>
+      )}
+    </div>
+  );
+}

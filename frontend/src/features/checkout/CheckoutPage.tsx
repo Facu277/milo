@@ -1,0 +1,203 @@
+import { CheckCircle2, CreditCard, FileUp, Landmark, Mail, XCircle } from 'lucide-react';
+import { useCallback, useState, type FormEvent } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useComprobanteTransferencia, useMiTurno, usePagoMercadoPago } from '../../api/cliente';
+import { aApiError } from '../../api/errors';
+import type { PagoResponse, Turno } from '../../api/types';
+import { Alert } from '../../components/ui/Alert';
+import { Button } from '../../components/ui/Button';
+import { clasesBoton } from '../../components/ui/clases';
+import { Card, PageHeader } from '../../components/ui/Card';
+import { CuentaRegresiva } from '../../components/ui/CuentaRegresiva';
+import { Cargando, ErrorAlert } from '../../components/ui/Estados';
+import { ResumenTurno } from '../cliente/ResumenTurno';
+import { formatARS } from '../../lib/format';
+import { desfaseDe } from '../../lib/reglas';
+import { rutaSelectorDe } from '../../lib/rutas';
+
+const AVISO_EXPIRADO =
+  'Pasaron los 15 minutos para completar el pago y el horario se liberó. Elegí un horario nuevo para volver a reservar.';
+
+const EXTENSIONES = /\.(pdf|jpe?g|png)$/i;
+
+export function CheckoutPage() {
+  const { turnoId } = useParams();
+  const navigate = useNavigate();
+  const turno = useMiTurno(turnoId, { refetchInterval: 15_000 });
+  const mp = usePagoMercadoPago();
+  const transferencia = useComprobanteTransferencia();
+  const [medio, setMedio] = useState<'MP' | 'TRANSFERENCIA'>('MP');
+  const [archivo, setArchivo] = useState<File | null>(null);
+  const [errorArchivo, setErrorArchivo] = useState<string>();
+  const [ultimoPago, setUltimoPago] = useState<PagoResponse | null>(null);
+
+  const datos = turno.data;
+  const volverAlSelector = useCallback(() => {
+    if (!datos) return;
+    navigate(rutaSelectorDe(datos), { replace: true, state: { aviso: AVISO_EXPIRADO } });
+  }, [datos, navigate]);
+
+  if (turno.isPending) return <Cargando />;
+  if (turno.error || !datos) return <ErrorAlert error={turno.error} titulo="No encontramos esta reserva" reintentar={() => void turno.refetch()} />;
+
+  const errorPago = aApiErrorSiHay(mp.error ?? transferencia.error);
+  if (errorPago?.codigo === 'BLOQUEO_EXPIRADO') {
+    return <Expirado turno={datos} />;
+  }
+
+  if (datos.estado === 'CONFIRMADO') {
+    return <Confirmado turno={datos} pago={ultimoPago} />;
+  }
+  if (datos.estado !== 'PENDIENTE_PAGO') {
+    return datos.canceladoPor === 'SISTEMA_EXPIRACION' ? (
+      <Expirado turno={datos} />
+    ) : (
+      <Card className="mx-auto max-w-xl space-y-3">
+        <Alert tipo="info" titulo="Esta reserva ya no está pendiente de pago" />
+        <Link to={`/mis-turnos/${datos.id}`} className={clasesBoton('secundario')}>
+          Ver el turno
+        </Link>
+      </Card>
+    );
+  }
+
+  const pagando = mp.isPending || transferencia.isPending;
+
+  const pagarMp = (resultado: 'APROBADO' | 'RECHAZADO') => {
+    transferencia.reset();
+    mp.mutate({ turnoId: datos.id, resultado }, { onSuccess: setUltimoPago });
+  };
+
+  const enviarComprobante = (e: FormEvent) => {
+    e.preventDefault();
+    if (!archivo) {
+      setErrorArchivo('Adjuntá el comprobante de la transferencia.');
+      return;
+    }
+    if (!EXTENSIONES.test(archivo.name)) {
+      setErrorArchivo('El comprobante debe ser un archivo .pdf, .jpg, .jpeg o .png.');
+      return;
+    }
+    setErrorArchivo(undefined);
+    mp.reset();
+    transferencia.mutate({ turnoId: datos.id, archivo }, { onSuccess: setUltimoPago });
+  };
+
+  return (
+    <div className="mx-auto max-w-4xl">
+      <PageHeader titulo="Checkout" descripcion={`Reserva ${datos.codigoReserva} · pago simulado (MVP educativo)`} />
+      <div className="grid gap-6 md:grid-cols-[1fr_20rem]">
+        <div className="space-y-4">
+          <CuentaRegresiva bloqueoExpiraEn={datos.bloqueoExpiraEn} desfaseMs={desfaseDe(datos.id)} onExpirar={volverAlSelector} />
+          <Card>
+            <h2 className="text-lg font-semibold">Elegí cómo pagar</h2>
+            <div className="mt-3 grid grid-cols-2 gap-2" role="tablist" aria-label="Medio de pago">
+              <button type="button" role="tab" aria-selected={medio === 'MP'} onClick={() => setMedio('MP')} className={`flex items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium ${medio === 'MP' ? 'border-primary bg-primary text-white' : 'border-primary/20'}`}>
+                <CreditCard className="size-4" aria-hidden /> Mercado Pago
+              </button>
+              <button type="button" role="tab" aria-selected={medio === 'TRANSFERENCIA'} onClick={() => setMedio('TRANSFERENCIA')} className={`flex items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium ${medio === 'TRANSFERENCIA' ? 'border-primary bg-primary text-white' : 'border-primary/20'}`}>
+                <Landmark className="size-4" aria-hidden /> Transferencia
+              </button>
+            </div>
+
+            {medio === 'MP' ? (
+              <div className="mt-4 space-y-3" role="tabpanel">
+                <p className="text-sm text-primary/80">Simulá la respuesta de la pasarela de Mercado Pago. Si el pago se rechaza podés reintentar mientras el contador siga corriendo.</p>
+                <div className="flex flex-wrap gap-2">
+                  <Button variante="acento" tamanio="lg" onClick={() => pagarMp('APROBADO')} disabled={pagando} cargando={mp.isPending && mp.variables?.resultado === 'APROBADO'} icono={<CheckCircle2 className="size-5" aria-hidden />}>
+                    Aprobar pago
+                  </Button>
+                  <Button variante="peligro-borde" tamanio="lg" onClick={() => pagarMp('RECHAZADO')} disabled={pagando} cargando={mp.isPending && mp.variables?.resultado === 'RECHAZADO'} icono={<XCircle className="size-5" aria-hidden />}>
+                    Simular rechazo
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <form className="mt-4 space-y-3" role="tabpanel" onSubmit={enviarComprobante} noValidate>
+                <p className="text-sm text-primary/80">
+                  Transferí <strong>{formatARS(datos.montoArs)}</strong> a la cuenta del negocio y adjuntá el comprobante antes de que termine el contador. Al recibirlo, el turno queda confirmado.
+                </p>
+                <Alert tipo="info">El portal público no informa el CBU/alias del negocio; en esta simulación alcanza con adjuntar un archivo (solo se guarda su nombre).</Alert>
+                <div>
+                  <label htmlFor="comprobante" className="block text-sm font-medium">
+                    Comprobante (.pdf, .jpg o .png)
+                  </label>
+                  <input
+                    id="comprobante"
+                    type="file"
+                    accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                    onChange={(e) => setArchivo(e.target.files?.[0] ?? null)}
+                    aria-invalid={errorArchivo ? true : undefined}
+                    aria-describedby={errorArchivo ? 'comprobante-error' : undefined}
+                    className="mt-1 block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-primary file:px-3 file:py-2 file:text-white"
+                  />
+                  {errorArchivo && (
+                    <p id="comprobante-error" className="mt-1 text-xs font-medium text-danger-strong">
+                      {errorArchivo}
+                    </p>
+                  )}
+                </div>
+                <Button type="submit" variante="acento" disabled={pagando} cargando={transferencia.isPending} icono={<FileUp className="size-4" aria-hidden />}>
+                  Enviar comprobante
+                </Button>
+              </form>
+            )}
+
+            {ultimoPago?.resultado === 'RECHAZADO' && (
+              <Alert tipo="peligro" titulo="El pago fue rechazado" className="mt-4">
+                {ultimoPago.mensaje}
+              </Alert>
+            )}
+            {errorPago && <ErrorAlert error={errorPago} className="mt-4" />}
+          </Card>
+        </div>
+        <ResumenTurno turno={datos} />
+      </div>
+    </div>
+  );
+}
+
+function aApiErrorSiHay(e: unknown) {
+  return e ? aApiError(e) : null;
+}
+
+function Expirado({ turno }: { turno: Turno }) {
+  return (
+    <Card className="mx-auto max-w-xl space-y-4 text-center">
+      <Alert tipo="advertencia" titulo="Se venció el tiempo para pagar">
+        {AVISO_EXPIRADO}
+      </Alert>
+      <Link to={rutaSelectorDe(turno)} className={clasesBoton('primario')}>
+        Elegir otro horario
+      </Link>
+    </Card>
+  );
+}
+
+function Confirmado({ turno, pago }: { turno: Turno; pago: PagoResponse | null }) {
+  return (
+    <div className="mx-auto max-w-3xl space-y-4">
+      <Card className="border-t-4 border-accent text-center">
+        <CheckCircle2 className="mx-auto size-12 text-accent" aria-hidden />
+        <h1 className="mt-2 text-2xl font-bold">¡Tu turno está confirmado!</h1>
+        <p className="mt-1 text-sm text-primary/70">{pago?.mensaje ?? 'Recibimos tu pago.'}</p>
+        <p className="mt-2 inline-flex items-center gap-1 text-sm">
+          <Mail className="size-4 text-secondary-strong" aria-hidden />
+          Te enviamos el email de confirmación.{' '}
+          <Link to="/bandeja" className="font-medium text-secondary-strong underline">
+            Ver bandeja de emails
+          </Link>
+        </p>
+      </Card>
+      <ResumenTurno turno={turno} />
+      <div className="flex flex-wrap justify-center gap-2">
+        <Link to="/mis-turnos" className={clasesBoton('primario')}>
+          Ir a Mis turnos
+        </Link>
+        <Link to="/" className={clasesBoton('secundario')}>
+          Reservar otro turno
+        </Link>
+      </div>
+    </div>
+  );
+}
