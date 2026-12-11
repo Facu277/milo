@@ -19,6 +19,10 @@ milo:
     expiration-minutes: 60
   cors:
     allowed-origins: http://localhost:5173
+  # Todos los MockMvc salen de 127.0.0.1: límite alto para no interferir (el filtro tiene su test propio)
+  seguridad:
+    limite-intentos:
+      maximo: 10000
   # Sin schedulers: los tests controlan cuándo se liberan bloqueos o se envían recordatorios.
   scheduling:
     enabled: false

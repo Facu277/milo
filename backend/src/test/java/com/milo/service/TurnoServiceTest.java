@@ -31,6 +31,7 @@ import com.milo.dto.turno.ReasignacionEmpleadoRequest;
 import com.milo.dto.turno.ReservaRequest;
 import com.milo.dto.turno.TurnoManualRequest;
 import com.milo.dto.turno.TurnoResponse;
+import com.milo.exception.ConflictoException;
 import com.milo.exception.MiloException;
 import com.milo.exception.RecursoNoEncontradoException;
 import com.milo.exception.ReglaNegocioException;
@@ -89,7 +90,7 @@ class TurnoServiceTest {
     @Mock private CodigoReservaGenerator codigoReservaGenerator;
     @Mock private AuthContext authContext;
 
-    private final ReservaProperties props = new ReservaProperties(15, 48);
+    private final ReservaProperties props = new ReservaProperties(15, 48, 3);
     private TurnoService service;
 
     private Negocio negocio;
@@ -179,6 +180,32 @@ class TurnoServiceTest {
     @Nested
     @DisplayName("iniciarReserva")
     class IniciarReserva {
+
+        @Test
+        void debeRechazarConflictoSiElClienteYaTieneElMaximoDeCheckoutsAbiertos() {
+            autenticarCliente();
+            when(clienteRepository.findByIdAndAnonimizadoFalse(cliente.getId())).thenReturn(Optional.of(cliente));
+            when(turnoRepository.contarPendientesVigentesDeCliente(cliente.getId(), AHORA)).thenReturn(3L);
+
+            assertThatThrownBy(() -> service.iniciarReserva(reserva(sofia.getId(), "10:00")))
+                    .isInstanceOf(ConflictoException.class)
+                    .satisfies(e -> assertThat(((ConflictoException) e).getCodigo())
+                            .isEqualTo("LIMITE_RESERVAS_PENDIENTES"));
+            verify(turnoRepository, never()).saveAndFlush(any());
+            verifyNoInteractions(agendaService);
+        }
+
+        @Test
+        void debePermitirReservarConUnCheckoutMenosQueElMaximo() {
+            stubReservaBase();
+            stubEmpleadoHabilitado(sofia);
+            when(turnoRepository.contarPendientesVigentesDeCliente(cliente.getId(), AHORA)).thenReturn(2L);
+            when(agendaService.buscarSlotDisponible(negocio.getId(), servicio.getId(), sofia.getId(), MANIANA,
+                    LocalTime.of(10, 0))).thenReturn(Optional.of(slot(sofia, "10:00", "11:00")));
+
+            assertThat(service.iniciarReserva(reserva(sofia.getId(), "10:00")).estado())
+                    .isEqualTo(EstadoTurno.PENDIENTE_PAGO);
+        }
 
         @Test
         void debeCrearTurnoPendientePagoConBloqueoDeExactamente15Minutos() {

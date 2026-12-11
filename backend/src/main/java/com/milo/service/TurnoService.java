@@ -17,6 +17,7 @@ import com.milo.dto.turno.ReasignacionEmpleadoRequest;
 import com.milo.dto.turno.ReservaRequest;
 import com.milo.dto.turno.TurnoManualRequest;
 import com.milo.dto.turno.TurnoResponse;
+import com.milo.exception.ConflictoException;
 import com.milo.exception.RecursoNoEncontradoException;
 import com.milo.exception.ReglaNegocioException;
 import com.milo.exception.SlotNoDisponibleException;
@@ -121,6 +122,7 @@ public class TurnoService {
         UsuarioAutenticado usuario = authContext.usuarioActual();
         Cliente cliente = clienteRepository.findByIdAndAnonimizadoFalse(usuario.id())
                 .orElseThrow(() -> new RecursoNoEncontradoException("Cliente no encontrado."));
+        verificarLimitePendientes(cliente);
         Negocio negocio = buscarNegocioQueAceptaReservas(request.negocioId());
         Servicio servicio = buscarServicioActivo(negocio, request.servicioId());
         SlotDisponibleResponse slot = resolverSlot(negocio, servicio, request.empleadoId(), request.fecha(),
@@ -135,6 +137,21 @@ public class TurnoService {
                 turno.getCodigoReserva(), negocio.getId(), slot.empleadoId(), turno.getFecha(), turno.getHoraInicio(),
                 turno.getBloqueoExpiraEn());
         return aResponse(turno);
+    }
+
+    /**
+     * Límite blando anti-acaparamiento: sin él un cliente podría bloquear toda una agenda con
+     * checkouts que nunca paga (cada uno retiene el slot 15 min y se puede renovar).
+     *
+     * @throws ConflictoException (409) {@code LIMITE_RESERVAS_PENDIENTES}
+     */
+    private void verificarLimitePendientes(Cliente cliente) {
+        int maximo = reservaProperties.maxPendientesPorCliente();
+        long abiertas = turnoRepository.contarPendientesVigentesDeCliente(cliente.getId(), OffsetDateTime.now(clock));
+        if (abiertas >= maximo) {
+            throw new ConflictoException("LIMITE_RESERVAS_PENDIENTES", "Ya tenés " + abiertas
+                    + " reservas pendientes de pago. Completá el pago o esperá a que venzan antes de iniciar otra.");
+        }
     }
 
     @Transactional(readOnly = true)

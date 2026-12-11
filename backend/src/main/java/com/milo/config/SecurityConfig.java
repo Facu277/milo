@@ -2,9 +2,13 @@ package com.milo.config;
 
 import com.milo.config.security.JwtAuthenticationFilter;
 import com.milo.config.security.JwtService;
+import com.milo.config.security.LimiteIntentosFilter;
 import com.milo.config.security.RestAccessDeniedHandler;
 import com.milo.config.security.RestAuthenticationEntryPoint;
 import com.milo.service.AuthService;
+import java.time.Clock;
+import java.util.Set;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -17,6 +21,7 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.servlet.HandlerExceptionResolver;
 
 /**
  * Seguridad stateless con JWT.
@@ -25,7 +30,9 @@ import org.springframework.web.cors.CorsConfigurationSource;
  *   <li>Sin sesión HTTP, sin CSRF (API con Bearer token), sin form login ni HTTP Basic.</li>
  *   <li>CORS desde {@code milo.cors.allowed-origins}.</li>
  *   <li>Públicos: login, registro de cliente, registro de negocio y portal público
- *       ({@code GET /api/v1/publico/**}). Todo lo demás exige autenticación.</li>
+ *       (rutas GET explícitas de {@code /api/v1/publico}). Todo lo demás exige autenticación.</li>
+ *   <li>Los POST públicos pasan por {@link LimiteIntentosFilter} (429 al superar
+ *       {@code milo.seguridad.limite-intentos}).</li>
  *   <li>Autorización en dos niveles: reglas gruesas por prefijo de URL acá
  *       ({@code /owner/**}, {@code /admin/**}, {@code /empleado/**}, {@code /clientes/me/**},
  *       {@code /pagos/**}) y {@code @PreAuthorize}
@@ -49,8 +56,13 @@ public class SecurityConfig {
             "/api/v1/publico/registro-negocio"
     };
 
+    /** Rutas explícitas: un endpoint nuevo bajo /publico no queda abierto por accidente. */
     public static final String[] ENDPOINTS_PUBLICOS_GET = {
-            "/api/v1/publico/**"
+            "/api/v1/publico/negocios",
+            "/api/v1/publico/negocios/{negocioId}",
+            "/api/v1/publico/negocios/{negocioId}/servicios",
+            "/api/v1/publico/negocios/{negocioId}/servicios/{servicioId}/empleados",
+            "/api/v1/publico/negocios/{negocioId}/servicios/{servicioId}/disponibilidad"
     };
 
     @Bean
@@ -59,7 +71,11 @@ public class SecurityConfig {
             AuthService authService,
             CorsConfigurationSource corsConfigurationSource,
             RestAuthenticationEntryPoint authenticationEntryPoint,
-            RestAccessDeniedHandler accessDeniedHandler) throws Exception {
+            RestAccessDeniedHandler accessDeniedHandler,
+            LimiteIntentosProperties limiteIntentosProperties,
+            Clock clock,
+            @Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolver) throws Exception {
+        JwtAuthenticationFilter jwtFilter = new JwtAuthenticationFilter(jwtService, authService);
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
@@ -85,8 +101,9 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/notificaciones-simuladas/**")
                         .hasAnyRole("CLIENTE", "ADMIN", "OWNER")
                         .anyRequest().authenticated())
-                .addFilterBefore(new JwtAuthenticationFilter(jwtService, authService),
-                        UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(new LimiteIntentosFilter(Set.of(ENDPOINTS_PUBLICOS_POST), limiteIntentosProperties,
+                        clock, resolver), JwtAuthenticationFilter.class);
         return http.build();
     }
 }

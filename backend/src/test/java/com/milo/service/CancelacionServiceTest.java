@@ -72,7 +72,7 @@ class CancelacionServiceTest {
     @Mock private NotificacionSimuladaService notificacionService;
     @Mock private AuthContext authContext;
 
-    private final ReservaProperties props = new ReservaProperties(15, 48);
+    private final ReservaProperties props = new ReservaProperties(15, 48, 3);
     private CancelacionService service;
 
     private Negocio negocio;

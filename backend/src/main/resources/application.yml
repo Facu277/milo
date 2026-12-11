@@ -60,6 +60,13 @@ milo:
   reserva:
     bloqueo-minutos: 15
     politica-reprogramacion-horas: 48
+    # Checkouts abiertos (PENDIENTE_PAGO con bloqueo vigente) simultáneos por cliente
+    max-pendientes-por-cliente: 3
+  seguridad:
+    # Login y registros públicos: intentos por IP y endpoint en cada ventana
+    limite-intentos:
+      maximo: ${MILO_LIMITE_INTENTOS_MAXIMO:10}
+      ventana-segundos: 60
   # LiberacionBloqueosScheduler (60 s) y Recordatorio48HsScheduler (cada hora).
   scheduling:
     enabled: ${MILO_SCHEDULING_ENABLED:true}

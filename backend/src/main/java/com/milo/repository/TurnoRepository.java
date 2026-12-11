@@ -242,6 +242,11 @@ public interface TurnoRepository extends JpaRepository<Turno, UUID> {
 
     long countByClienteId(UUID clienteId);
 
+    /** Checkouts abiertos del cliente: {@code PENDIENTE_PAGO} cuyo bloqueo sigue vigente ({@code >= ahora}). */
+    @Query("select count(t) from Turno t where t.cliente.id = :clienteId and t.estado = " + ESTADO
+            + "PENDIENTE_PAGO and t.bloqueoExpiraEn >= :ahora")
+    long contarPendientesVigentesDeCliente(@Param("clienteId") UUID clienteId, @Param("ahora") OffsetDateTime ahora);
+
     /**
      * Supresión ARCO: el nombre del comprobante de transferencia lo eligió el cliente al subirlo
      * y puede contener datos personales; se reemplaza por uno neutro conservando que existió.

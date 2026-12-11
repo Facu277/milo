@@ -11,12 +11,15 @@ import org.springframework.validation.annotation.Validated;
  *
  * @param bloqueoMinutos              vigencia del bloqueo del slot en {@code PENDIENTE_PAGO}
  * @param politicaReprogramacionHoras anticipación mínima para reprogramar sin costo
+ * @param maxPendientesPorCliente     reservas {@code PENDIENTE_PAGO} con bloqueo vigente que un
+ *                                    cliente puede tener a la vez (evita acaparar slots sin pagar)
  */
 @Validated
 @ConfigurationProperties(prefix = "milo.reserva")
 public record ReservaProperties(
         @DefaultValue("15") @Positive int bloqueoMinutos,
-        @DefaultValue("48") @Positive int politicaReprogramacionHoras) {
+        @DefaultValue("48") @Positive int politicaReprogramacionHoras,
+        @DefaultValue("3") @Positive int maxPendientesPorCliente) {
 
     public Duration bloqueo() {
         return Duration.ofMinutes(bloqueoMinutos);
