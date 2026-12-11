@@ -41,13 +41,13 @@ export function AdminClientesPage() {
                           <span className="font-medium">{c.nombreCompleto}</span>
                           {c.anonimizado && <Badge>Anonimizado</Badge>}
                         </span>
-                        <span className="block text-xs text-primary/60">
+                        <span className="block text-xs text-primary/70">
                           {c.totalTurnos} turnos · último {c.ultimoTurno ? formatFechaCorta(c.ultimoTurno) : '—'}
                         </span>
                       </button>
                     </li>
                   ))}
-                  {filtrados.length === 0 && <li className="py-3 text-sm text-primary/60">Sin resultados.</li>}
+                  {filtrados.length === 0 && <li className="py-3 text-sm text-primary/70">Sin resultados.</li>}
                 </ul>
               </Card>
               <div>
@@ -87,7 +87,7 @@ function DetalleCliente({ detalle }: { detalle: ClienteCarteraDetalle }) {
                 {cliente.email} · {cliente.telefono}
               </p>
             )}
-            <p className="text-xs text-primary/60">
+            <p className="text-xs text-primary/70">
               Cliente desde {formatFechaHora(cliente.primerTurnoAt)} · {cliente.totalTurnos} turnos
             </p>
           </div>
@@ -120,7 +120,7 @@ function DetalleCliente({ detalle }: { detalle: ClienteCarteraDetalle }) {
       <Card className="overflow-x-auto p-0">
         <h2 className="px-4 pt-4 font-semibold">Historial en tu negocio</h2>
         {historial.length === 0 ? (
-          <p className="p-4 text-sm text-primary/60">Sin turnos.</p>
+          <p className="p-4 text-sm text-primary/70">Sin turnos.</p>
         ) : (
           <table className="mt-2 w-full min-w-[40rem] text-sm">
             <thead className="bg-primary/5 text-left text-xs uppercase text-primary/70">
@@ -136,23 +136,23 @@ function DetalleCliente({ detalle }: { detalle: ClienteCarteraDetalle }) {
                 <tr key={h.turnoId} className="align-top">
                   <td className="px-4 py-2">
                     {formatFechaCorta(h.fecha)} {formatHora(h.horaInicio)}
-                    <p className="text-xs text-primary/60">{h.codigoReserva}</p>
+                    <p className="text-xs text-primary/70">{h.codigoReserva}</p>
                   </td>
                   <td className="py-2">
                     {h.servicioNombre}
-                    <p className="text-xs text-primary/60">con {h.empleadoNombre}</p>
+                    <p className="text-xs text-primary/70">con {h.empleadoNombre}</p>
                   </td>
                   <td className="py-2">
                     <EstadoTurnoBadge estado={h.estado} />
                     {h.canceladoPor && (
-                      <p className="text-xs text-primary/60">
+                      <p className="text-xs text-primary/70">
                         Por {ETIQUETA_CANCELADO_POR[h.canceladoPor]} · {h.reembolsado ? 'reembolsado' : 'sin reembolso'}
                       </p>
                     )}
                   </td>
                   <td className="px-4 py-2 text-right tabular-nums">
                     {formatARS(h.montoArs)}
-                    {h.metodoPago && <p className="text-xs text-primary/60">{ETIQUETA_METODO_PAGO[h.metodoPago]}</p>}
+                    {h.metodoPago && <p className="text-xs text-primary/70">{ETIQUETA_METODO_PAGO[h.metodoPago]}</p>}
                   </td>
                 </tr>
               ))}

@@ -99,7 +99,7 @@ function TarjetaTurno({ turno }: { turno: Turno }) {
         <MapPin className="mt-0.5 size-3.5 shrink-0" aria-hidden />
         {turno.lugar}
       </p>
-      <p className="text-xs text-primary/60">Código {turno.codigoReserva}</p>
+      <p className="text-xs text-primary/70">Código {turno.codigoReserva}</p>
       <AccionesTurnoCliente turno={turno} />
     </Card>
   );

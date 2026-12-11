@@ -7,6 +7,9 @@
  * Las variantes "-strong" son los mismos tonos oscurecidos (escala 700 de Tailwind) y existen
  * solo para TEXTO sobre fondos claros: los colores base no llegan a 4.5:1 sobre blanco
  * (WCAG AA). Sobre accent/warning se escribe con text-primary (5.8:1 y 6.8:1).
+ *
+ * Texto secundario: como mínimo text-primary/70 (5,5:1 sobre blanco, 5,4:1 sobre base). Con /60
+ * queda en 4,06:1 y no llega a AA; /40 y /50 solo para íconos decorativos (aria-hidden).
  */
 @theme {
   --color-primary: #1e293b;

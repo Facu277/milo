@@ -33,7 +33,7 @@ export function OwnerNegociosPage() {
                       <Link to={`/owner/negocios/${n.id}`} className="font-medium text-secondary-strong underline">
                         {n.nombre}
                       </Link>
-                      <p className="text-xs text-primary/60">{n.rubro}</p>
+                      <p className="text-xs text-primary/70">{n.rubro}</p>
                       {n.motivoSuspension && <p className="mt-1 text-xs text-danger-strong">Motivo: {n.motivoSuspension}</p>}
                     </td>
                     <td className="py-3">

@@ -83,7 +83,7 @@ export function SelectorHorario({
                   className={`rounded-lg border px-3 py-2 text-left text-sm ${activo ? 'border-primary bg-primary text-white' : 'border-primary/20 bg-white hover:border-primary/50'}`}
                 >
                   <span className="block font-medium">{p.nombreCompleto}</span>
-                  {p.especializacion && <span className={`block text-xs ${activo ? 'text-white/80' : 'text-primary/60'}`}>{p.especializacion}</span>}
+                  {p.especializacion && <span className={`block text-xs ${activo ? 'text-white/80' : 'text-primary/70'}`}>{p.especializacion}</span>}
                 </button>
               );
             })}
@@ -99,17 +99,19 @@ export function SelectorHorario({
         <div className="flex gap-2 overflow-x-auto pb-1" role="radiogroup" aria-label="Día">
           {proximos.map((f) => {
             const activo = f === fecha;
+            const visible = f === hoy ? 'Hoy' : formatFechaCorta(f);
             return (
               <button
                 key={f}
                 type="button"
                 role="radio"
                 aria-checked={activo}
-                aria-label={formatFechaLarga(f)}
+                // WCAG 2.5.3: el nombre accesible empieza con el texto visible ("Hoy", "Lun 14/12").
+                aria-label={`${visible}, ${formatFechaLarga(f)}`}
                 onClick={() => onFecha(f)}
                 className={`shrink-0 rounded-lg border px-3 py-2 text-sm ${activo ? 'border-primary bg-primary text-white' : 'border-primary/20 bg-white hover:border-primary/50'}`}
               >
-                {f === hoy ? 'Hoy' : formatFechaCorta(f)}
+                {visible}
               </button>
             );
           })}

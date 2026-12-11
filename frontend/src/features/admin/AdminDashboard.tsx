@@ -138,13 +138,13 @@ function Tablero({ m }: { m: MetricasAdmin }) {
         <Card>
           <h3 className="mb-3 font-semibold">Motivos de cancelación</h3>
           {o.rankingMotivosCancelacion.length === 0 ? (
-            <p className="text-sm text-primary/60">Sin cancelaciones en el período.</p>
+            <p className="text-sm text-primary/70">Sin cancelaciones en el período.</p>
           ) : (
             <ul className="divide-y divide-primary/10 text-sm">
               {o.rankingMotivosCancelacion.map((r, i) => (
                 <li key={`${r.canceladoPor}-${i}`} className="flex justify-between gap-2 py-2">
                   <span>
-                    {r.motivo} <span className="text-xs text-primary/60">· por {ETIQUETA_CANCELADO_POR[r.canceladoPor] ?? r.canceladoPor}</span>
+                    {r.motivo} <span className="text-xs text-primary/70">· por {ETIQUETA_CANCELADO_POR[r.canceladoPor] ?? r.canceladoPor}</span>
                   </span>
                   <span className="font-semibold">{r.cantidad}</span>
                 </li>
@@ -174,7 +174,7 @@ function Tablero({ m }: { m: MetricasAdmin }) {
           </Card>
         </div>
       </section>
-      <p className="text-xs text-primary/60">
+      <p className="text-xs text-primary/70">
         Período {m.desde} a {m.hasta} · generado {formatFechaHora(m.generadoEn)}
       </p>
     </div>

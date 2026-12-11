@@ -1,5 +1,5 @@
 import { CheckCircle2, CreditCard, FileUp, Landmark, Mail, XCircle } from 'lucide-react';
-import { useCallback, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useComprobanteTransferencia, useDatosTransferencia, useMiTurno, usePagoMercadoPago } from '../../api/cliente';
 import { CODIGO_BLOQUEO_EXPIRADO, CODIGO_TRANSFERENCIA_NO_DISPONIBLE, aApiError } from '../../api/errors';
@@ -114,13 +114,15 @@ export function CheckoutPage() {
           <Card>
             <h2 className="text-lg font-semibold">Elegí cómo pagar</h2>
             <div className="mt-3 grid grid-cols-2 gap-2" role="tablist" aria-label="Medio de pago">
-              <button type="button" role="tab" aria-selected={medioActivo === 'MP'} onClick={() => setMedio('MP')} className={`flex items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium ${medioActivo === 'MP' ? 'border-primary bg-primary text-white' : 'border-primary/20'}`}>
+              <button type="button" role="tab" id="tab-mp" aria-selected={medioActivo === 'MP'} aria-controls={medioActivo === 'MP' ? 'panel-medio-pago' : undefined} onClick={() => setMedio('MP')} className={`flex items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium ${medioActivo === 'MP' ? 'border-primary bg-primary text-white' : 'border-primary/20'}`}>
                 <CreditCard className="size-4" aria-hidden /> Mercado Pago
               </button>
               <button
                 type="button"
                 role="tab"
+                id="tab-transferencia"
                 aria-selected={medioActivo === 'TRANSFERENCIA'}
+                aria-controls={medioActivo === 'TRANSFERENCIA' ? 'panel-medio-pago' : undefined}
                 aria-describedby={sinTransferencia ? 'solo-mercado-pago' : undefined}
                 disabled={sinTransferencia}
                 onClick={() => setMedio('TRANSFERENCIA')}
@@ -136,7 +138,7 @@ export function CheckoutPage() {
             )}
 
             {medioActivo === 'MP' ? (
-              <div className="mt-4 space-y-3" role="tabpanel">
+              <div className="mt-4 space-y-3" role="tabpanel" id="panel-medio-pago" aria-labelledby="tab-mp">
                 <p className="text-sm text-primary/80">Simulá la respuesta de la pasarela de Mercado Pago. Si el pago se rechaza podés reintentar mientras el contador siga corriendo.</p>
                 <div className="flex flex-wrap gap-2">
                   <Button variante="acento" tamanio="lg" onClick={() => pagarMp('APROBADO')} disabled={pagando} cargando={mp.isPending && mp.variables?.resultado === 'APROBADO'} icono={<CheckCircle2 className="size-5" aria-hidden />}>
@@ -148,41 +150,44 @@ export function CheckoutPage() {
                 </div>
               </div>
             ) : (
-              <form className="mt-4 space-y-3" role="tabpanel" onSubmit={enviarComprobante} noValidate>
-                <p className="text-sm text-primary/80">
-                  Transferí <strong>{formatARS(datos.montoArs)}</strong> a la cuenta del negocio y adjuntá el comprobante antes de que termine el contador. Al recibirlo, el turno queda confirmado.
-                </p>
-                {datosTransferencia.isPending ? (
-                  <Cargando texto="Cargando los datos bancarios del negocio…" />
-                ) : datosTransferencia.data ? (
-                  <DatosTransferenciaPanel datos={datosTransferencia.data} />
-                ) : (
-                  <ErrorAlert error={datosTransferencia.error} titulo="No pudimos cargar los datos bancarios" reintentar={() => void datosTransferencia.refetch()} />
-                )}
-                <p className="text-xs text-primary/70">Simulación MVP: del comprobante solo se guarda el nombre del archivo.</p>
-                <div>
-                  <label htmlFor="comprobante" className="block text-sm font-medium">
-                    Comprobante (.pdf, .jpg o .png)
-                  </label>
-                  <input
-                    id="comprobante"
-                    type="file"
-                    accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
-                    onChange={(e) => setArchivo(e.target.files?.[0] ?? null)}
-                    aria-invalid={errorArchivo ? true : undefined}
-                    aria-describedby={errorArchivo ? 'comprobante-error' : undefined}
-                    className="mt-1 block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-primary file:px-3 file:py-2 file:text-white"
-                  />
-                  {errorArchivo && (
-                    <p id="comprobante-error" className="mt-1 text-xs font-medium text-danger-strong">
-                      {errorArchivo}
-                    </p>
+              // role="tabpanel" no está permitido sobre <form>: el panel lo envuelve.
+              <div className="mt-4" role="tabpanel" id="panel-medio-pago" aria-labelledby="tab-transferencia">
+                <form className="space-y-3" onSubmit={enviarComprobante} noValidate>
+                  <p className="text-sm text-primary/80">
+                    Transferí <strong>{formatARS(datos.montoArs)}</strong> a la cuenta del negocio y adjuntá el comprobante antes de que termine el contador. Al recibirlo, el turno queda confirmado.
+                  </p>
+                  {datosTransferencia.isPending ? (
+                    <Cargando texto="Cargando los datos bancarios del negocio…" />
+                  ) : datosTransferencia.data ? (
+                    <DatosTransferenciaPanel datos={datosTransferencia.data} />
+                  ) : (
+                    <ErrorAlert error={datosTransferencia.error} titulo="No pudimos cargar los datos bancarios" reintentar={() => void datosTransferencia.refetch()} />
                   )}
-                </div>
-                <Button type="submit" variante="acento" disabled={pagando || !datosTransferencia.data} cargando={transferencia.isPending} icono={<FileUp className="size-4" aria-hidden />}>
-                  Enviar comprobante
-                </Button>
-              </form>
+                  <p className="text-xs text-primary/70">Simulación MVP: del comprobante solo se guarda el nombre del archivo.</p>
+                  <div>
+                    <label htmlFor="comprobante" className="block text-sm font-medium">
+                      Comprobante (.pdf, .jpg o .png)
+                    </label>
+                    <input
+                      id="comprobante"
+                      type="file"
+                      accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                      onChange={(e) => setArchivo(e.target.files?.[0] ?? null)}
+                      aria-invalid={errorArchivo ? true : undefined}
+                      aria-describedby={errorArchivo ? 'comprobante-error' : undefined}
+                      className="mt-1 block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-primary file:px-3 file:py-2 file:text-white"
+                    />
+                    {errorArchivo && (
+                      <p id="comprobante-error" className="mt-1 text-xs font-medium text-danger-strong">
+                        {errorArchivo}
+                      </p>
+                    )}
+                  </div>
+                  <Button type="submit" variante="acento" disabled={pagando || !datosTransferencia.data} cargando={transferencia.isPending} icono={<FileUp className="size-4" aria-hidden />}>
+                    Enviar comprobante
+                  </Button>
+                </form>
+              </div>
             )}
 
             {ultimoPago?.resultado === 'RECHAZADO' && (
@@ -217,11 +222,19 @@ function Expirado({ turno }: { turno: Turno }) {
 }
 
 function Confirmado({ turno, pago }: { turno: Turno; pago: PagoResponse | null }) {
+  // Los botones de pago desaparecen al confirmarse: el foco pasa al título para que el lector
+  // de pantalla anuncie el resultado en lugar de quedar en el <body>.
+  const titulo = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    titulo.current?.focus();
+  }, []);
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <Card className="border-t-4 border-accent text-center">
         <CheckCircle2 className="mx-auto size-12 text-accent" aria-hidden />
-        <h1 className="mt-2 text-2xl font-bold">¡Tu turno está confirmado!</h1>
+        <h1 ref={titulo} tabIndex={-1} className="mt-2 text-2xl font-bold focus:outline-none">
+          ¡Tu turno está confirmado!
+        </h1>
         <p className="mt-1 text-sm text-primary/70">{pago?.mensaje ?? 'Recibimos tu pago.'}</p>
         <p className="mt-2 inline-flex items-center gap-1 text-sm">
           <Mail className="size-4 text-secondary-strong" aria-hidden />

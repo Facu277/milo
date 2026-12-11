@@ -78,10 +78,10 @@ export function BandejaPage() {
                     >
                       <span className="flex items-center justify-between gap-2">
                         <Badge tono={TIPO[n.tipoEvento]?.tono ?? 'neutro'}>{TIPO[n.tipoEvento]?.texto ?? n.tipoEvento}</Badge>
-                        <span className="text-xs text-primary/60">{formatFechaHora(n.enviadoAt)}</span>
+                        <span className="text-xs text-primary/70">{formatFechaHora(n.enviadoAt)}</span>
                       </span>
                       <span className="mt-1 block truncate text-sm font-medium">{n.asunto}</span>
-                      <span className="block truncate text-xs text-primary/60">
+                      <span className="block truncate text-xs text-primary/70">
                         {n.destinatarioEmail} · {n.negocioNombre}
                       </span>
                     </button>
@@ -93,7 +93,7 @@ export function BandejaPage() {
               <Button variante="fantasma" tamanio="sm" disabled={pagina === 0} onClick={() => setPagina((p) => p - 1)} icono={<ChevronLeft className="size-4" aria-hidden />}>
                 Anterior
               </Button>
-              <span className="text-xs text-primary/70">
+              <span className="text-xs text-primary/70" aria-live="polite">
                 Página {(notificaciones.data?.pagina ?? 0) + 1} de {Math.max(1, notificaciones.data?.totalPaginas ?? 1)} · {notificaciones.data?.totalElementos ?? 0} emails
               </span>
               <Button variante="fantasma" tamanio="sm" disabled={pagina + 1 >= (notificaciones.data?.totalPaginas ?? 1)} onClick={() => setPagina((p) => p + 1)}>
@@ -115,20 +115,20 @@ function DetalleEmail({ n, puedeAccionar, auditoria }: { n: Notificacion; puedeA
         <h2 className="text-lg font-semibold">{n.asunto}</h2>
         <dl className="mt-1 grid gap-x-4 text-sm text-primary/80 sm:grid-cols-2">
           <div>
-            <dt className="inline text-primary/60">Para: </dt>
+            <dt className="inline text-primary/70">Para: </dt>
             <dd className="inline">{n.destinatarioEmail}</dd>
           </div>
           <div>
-            <dt className="inline text-primary/60">Enviado: </dt>
+            <dt className="inline text-primary/70">Enviado: </dt>
             <dd className="inline">{formatFechaHora(n.enviadoAt)}</dd>
           </div>
           <div>
-            <dt className="inline text-primary/60">Negocio: </dt>
+            <dt className="inline text-primary/70">Negocio: </dt>
             <dd className="inline">{n.negocioNombre}</dd>
           </div>
           {n.codigoReserva && (
             <div>
-              <dt className="inline text-primary/60">Reserva: </dt>
+              <dt className="inline text-primary/70">Reserva: </dt>
               <dd className="inline">{n.codigoReserva}</dd>
             </div>
           )}
@@ -176,7 +176,7 @@ function AccionesEmail({ acciones, habilitadas }: { acciones: AccionNotificacion
           );
         })}
       </div>
-      {!habilitadas && <p className="text-xs text-primary/60">Solo el cliente destinatario puede usar estos botones desde su cuenta.</p>}
+      {!habilitadas && <p className="text-xs text-primary/70">Solo el cliente destinatario puede usar estos botones desde su cuenta.</p>}
     </div>
   );
 }
@@ -188,11 +188,11 @@ function SimularRecordatorio() {
       <Button variante="primario" onClick={() => simular.mutate(undefined)} cargando={simular.isPending} icono={<BellRing className="size-4" aria-hidden />}>
         Simular disparo recordatorio 48 hs
       </Button>
-      {simular.data && (
-        <p role="status" className="text-xs text-primary/70">
-          Ventana evaluada: {simular.data.candidatos} candidatos · {simular.data.enviados} enviados · {simular.data.omitidos} ya tenían recordatorio.
-        </p>
-      )}
+      {/* La región vive desde el inicio: si se inserta junto con el texto, NVDA/JAWS pueden no anunciarlo. */}
+      <p role="status" className="text-xs text-primary/70">
+        {simular.data &&
+          `Ventana evaluada: ${simular.data.candidatos} candidatos · ${simular.data.enviados} enviados · ${simular.data.omitidos} ya tenían recordatorio.`}
+      </p>
       {simular.error ? <ErrorAlert error={simular.error} /> : null}
     </div>
   );

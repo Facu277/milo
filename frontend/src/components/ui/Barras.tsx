@@ -9,7 +9,7 @@ export function Barras({
   tono?: string;
 }) {
   const max = Math.max(1, ...datos.map((d) => d.valor));
-  if (datos.length === 0) return <p className="text-sm text-primary/60">Sin datos en el período.</p>;
+  if (datos.length === 0) return <p className="text-sm text-primary/70">Sin datos en el período.</p>;
   return (
     <ul className="space-y-2">
       {datos.map((d) => (
