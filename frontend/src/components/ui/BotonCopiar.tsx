@@ -39,14 +39,14 @@ export function BotonCopiar({ valor, etiqueta }: { valor: string; etiqueta: stri
         type="button"
         onClick={() => void copiar()}
         aria-label={copiado ? `${etiqueta}: copiado` : `Copiar ${etiqueta}`}
-        className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition-colors ${
-          copiado ? 'border-accent bg-accent/10 text-accent-strong' : 'border-primary/25 bg-white text-primary hover:bg-primary/5'
+        className={`inline-flex min-h-11 items-center gap-1.5 rounded-control border px-3 py-1.5 text-sm font-semibold transition-colors ${
+          copiado ? 'border-accent bg-accent/10 text-accent-strong' : 'border-borde-fuerte bg-white text-primary hover:bg-primary/5'
         }`}
       >
         {copiado ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}
         {copiado ? 'Copiado' : 'Copiar'}
       </button>
-      <span role="status" aria-live="polite" className={estado === 'error' ? 'mt-1 max-w-48 text-right text-xs font-medium text-danger-strong' : 'sr-only'}>
+      <span role="status" aria-live="polite" className={estado === 'error' ? 'mt-1 max-w-56 text-right text-sm font-semibold text-danger-strong' : 'sr-only'}>
         {estado === 'copiado' && `${etiqueta} copiado al portapapeles.`}
         {estado === 'error' && `No pudimos copiar el ${etiqueta}. Seleccionalo y copialo a mano.`}
       </span>

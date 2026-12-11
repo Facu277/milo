@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -227,3 +227,55 @@ describe('<CheckoutPage /> — pestañas Mercado Pago / Transferencia (ARIA APG 
   });
 });
 
+
+describe('<CheckoutPage /> — cancelar la reserva antes de pagar', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('pide confirmación y "No, seguir con el pago" no cancela nada', async () => {
+    mockearGet(() => Promise.resolve({ data: datosTransferencia() }));
+    const post = vi.spyOn(api, 'post');
+    renderCheckout();
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: 'Cancelar reserva' }));
+    const dialogo = await screen.findByRole('dialog', { name: '¿Cancelar esta reserva?' });
+    expect(dialogo).toHaveTextContent('No se te cobra nada porque todavía no pagaste.');
+
+    await user.click(screen.getByRole('button', { name: 'No, seguir con el pago' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(post).not.toHaveBeenCalled();
+    expect(screen.getByRole('heading', { name: 'Pagá tu reserva' })).toBeInTheDocument();
+  });
+
+  it('al confirmar cancela el checkout sin cuerpo y vuelve al selector de horarios', async () => {
+    mockearGet(() => Promise.resolve({ data: datosTransferencia() }));
+    const post = vi.spyOn(api, 'post').mockResolvedValue({
+      data: { ...turnoPendiente(), estado: 'CANCELADO', canceladoPor: 'CLIENTE', bloqueoExpiraEn: null },
+    });
+    renderCheckout();
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: 'Cancelar reserva' }));
+    await user.click(await screen.findByRole('button', { name: 'Sí, cancelar reserva' }));
+
+    expect(await screen.findByText('Selector de horarios')).toBeInTheDocument();
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(post).toHaveBeenCalledWith(`${URL_TURNO}/cancelar`);
+  });
+
+  it('si el backend rechaza la cancelación, el error se ve dentro del diálogo y no se navega', async () => {
+    mockearGet(() => Promise.resolve({ data: datosTransferencia() }));
+    vi.spyOn(api, 'post').mockRejectedValue(error(422, 'TRANSICION_ESTADO_INVALIDA', 'El turno ya no está pendiente de pago.'));
+    renderCheckout();
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: 'Cancelar reserva' }));
+    await user.click(await screen.findByRole('button', { name: 'Sí, cancelar reserva' }));
+
+    const dialogo = await screen.findByRole('dialog');
+    expect(await within(dialogo).findByText('El turno ya no está pendiente de pago.')).toBeInTheDocument();
+    expect(screen.queryByText('Selector de horarios')).not.toBeInTheDocument();
+  });
+});

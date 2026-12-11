@@ -48,7 +48,7 @@ import org.springframework.transaction.annotation.Transactional;
  * Motor de turnos (docs/02 §2-3).
  *
  * <ul>
- *   <li><b>CLIENTE</b>: inicia la reserva (turno {@code PENDIENTE_PAGO} con bloqueo de 15 min)
+ *   <li><b>CLIENTE</b>: inicia la reserva (turno {@code PENDIENTE_PAGO} con bloqueo de 10 min)
  *       y consulta "Mis Turnos".</li>
  *   <li><b>EMPLEADO</b> (o ADMIN que presta): ve SUS turnos y los marca {@code EN_CURSO} /
  *       {@code FINALIZADO}; el turno de un compañero responde 404.</li>
@@ -71,7 +71,7 @@ import org.springframework.transaction.annotation.Transactional;
  * <h2>Alta manual del ADMIN (decisión)</h2>
  * Nace {@code CONFIRMADO} con el {@code metodoPago} que informa el ADMIN (el negocio ya cobró
  * en el local o por transferencia) y dispara el Email 1. No pasa por {@code PENDIENTE_PAGO}:
- * el cliente no está en un checkout y un bloqueo de 15 min vencería sin que nadie pague.
+ * el cliente no está en un checkout y un bloqueo de 10 min vencería sin que nadie pague.
  * Solo para clientes de la cartera ({@code cliente_negocio}) no anonimizados.
  */
 @Slf4j
@@ -87,7 +87,7 @@ public class TurnoService {
     public static final String CODIGO_MISMO_EMPLEADO = "MISMO_EMPLEADO";
     public static final String CODIGO_RANGO_FECHAS_INVALIDO = "RANGO_FECHAS_INVALIDO";
     public static final String MOTIVO_EXPIRACION =
-            "Bloqueo de 15 minutos vencido sin pago acreditado. Horario liberado automáticamente.";
+            "Bloqueo de 10 minutos vencido sin pago acreditado. Horario liberado automáticamente.";
 
     /** Rango máximo de las consultas de agenda (días). */
     public static final int RANGO_MAXIMO_DIAS = 93;
@@ -114,7 +114,7 @@ public class TurnoService {
 
     /**
      * Inicia el checkout: crea el turno en {@code PENDIENTE_PAGO} con
-     * {@code bloqueoExpiraEn = now + 15 min}.
+     * {@code bloqueoExpiraEn = now + 10 min}.
      *
      * @throws RecursoNoEncontradoException (404) negocio, servicio o empleado inexistentes
      * @throws ReglaNegocioException        (422) negocio deshabilitado, servicio inactivo,
@@ -151,7 +151,7 @@ public class TurnoService {
 
     /**
      * Límite blando anti-acaparamiento: sin él un cliente podría bloquear toda una agenda con
-     * checkouts que nunca paga (cada uno retiene el slot 15 min y se puede renovar).
+     * checkouts que nunca paga (cada uno retiene el slot 10 min y se puede renovar).
      *
      * @throws ConflictoException (409) {@code LIMITE_RESERVAS_PENDIENTES}
      */

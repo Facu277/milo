@@ -15,5 +15,5 @@ export const ZONA_HORARIA = 'America/Argentina/Buenos_Aires';
 export const OFFSET_ARGENTINA = '-03:00';
 
 /** Reglas de negocio replicadas en la UI (la fuente de verdad sigue siendo el backend). */
-export const BLOQUEO_CHECKOUT_MS = 15 * 60 * 1000;
+export const BLOQUEO_CHECKOUT_MS = 10 * 60 * 1000;
 export const HORAS_POLITICA_REPROGRAMACION = 48;

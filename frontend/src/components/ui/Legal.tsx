@@ -8,8 +8,8 @@ export const CLAUSULA_AAIP =
 
 export function ClausulaAaip({ className = '' }: { className?: string }) {
   return (
-    <footer className={`border-t border-primary/10 pt-3 text-xs leading-relaxed text-primary/70 ${className}`}>
-      <p className="mb-1 font-semibold text-primary/80">Disposición AAIP N.º 14/2018</p>
+    <footer className={`border-t border-borde pt-4 text-sm leading-relaxed text-primary/75 ${className}`}>
+      <p className="mb-1 font-semibold text-primary">Disposición AAIP N.º 14/2018</p>
       <p>{CLAUSULA_AAIP}</p>
     </footer>
   );
@@ -31,24 +31,26 @@ export function ConsentimientoLey25326({
   contexto?: 'cliente' | 'negocio';
 }) {
   return (
-    <Checkbox
-      name="aceptoLey25326"
-      required
-      checked={checked}
-      onChange={(e) => onChange(e.target.checked)}
-      error={error}
-      etiqueta={
-        <>
-          Leí y acepto la{' '}
-          <Link to="/politica-de-privacidad" target="_blank" rel="noopener noreferrer" className="font-medium text-secondary-strong underline">
-            Política de Privacidad <span className="sr-only">(se abre en una pestaña nueva)</span>
-            <ExternalLink className="ml-0.5 inline size-3.5 align-text-top" aria-hidden />
-          </Link>{' '}
-          y presto mi consentimiento libre, expreso e informado para el tratamiento de{' '}
-          {contexto === 'negocio' ? 'los datos del negocio y de su administrador' : 'mis datos personales'} conforme a la Ley N.º 25.326
-          de Protección de Datos Personales.
-        </>
-      }
-    />
+    <div className="rounded-control border border-borde bg-base p-4">
+      <Checkbox
+        name="aceptoLey25326"
+        required
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        error={error}
+        etiqueta={
+          <>
+            Leí y acepto la{' '}
+            <Link to="/politica-de-privacidad" target="_blank" rel="noopener noreferrer" className="font-semibold text-secondary-strong underline underline-offset-2">
+              Política de Privacidad <span className="sr-only">(se abre en una pestaña nueva)</span>
+              <ExternalLink className="ml-1 inline size-4 align-text-top" aria-hidden />
+            </Link>{' '}
+            y presto mi consentimiento libre, expreso e informado para el tratamiento de{' '}
+            {contexto === 'negocio' ? 'los datos del negocio y de su administrador' : 'mis datos personales'} conforme a la Ley N.º 25.326
+            de Protección de Datos Personales.
+          </>
+        }
+      />
+    </div>
   );
 }

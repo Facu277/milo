@@ -96,25 +96,25 @@ export function Modal({
 
   if (!abierto) return null;
   return createPortal(
-    <div ref={capaRef} className="fixed inset-0 z-50 flex items-center justify-center bg-primary/60 p-4" onMouseDown={(e) => e.target === e.currentTarget && onCerrar()}>
+    <div ref={capaRef} className="fixed inset-0 z-50 flex items-end justify-center bg-primary/60 p-0 sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onCerrar()}>
       <div
         ref={ref}
         role="dialog"
         aria-modal="true"
         aria-labelledby={idTitulo}
         tabIndex={-1}
-        className={`max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl bg-white shadow-xl ${tono === 'peligro' ? 'border-t-4 border-danger' : ''}`}
+        className={`max-h-[92vh] w-full max-w-lg animate-aparecer overflow-y-auto rounded-t-card bg-white shadow-card-hover sm:rounded-card ${tono === 'peligro' ? 'border-t-4 border-danger' : 'border-t-4 border-accent'}`}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-primary/10 px-5 py-4">
-          <h2 id={idTitulo} className="text-lg font-semibold text-primary">
+        <div className="flex items-start justify-between gap-4 border-b border-borde px-5 py-4 sm:px-6">
+          <h2 id={idTitulo} className="pt-1.5 text-xl font-bold text-primary">
             {titulo}
           </h2>
-          <button type="button" data-cerrar onClick={onCerrar} className="rounded p-1 text-primary/70 hover:bg-primary/5" aria-label="Cerrar">
-            <X className="size-5" aria-hidden />
+          <button type="button" data-cerrar onClick={onCerrar} className="inline-flex size-11 shrink-0 items-center justify-center rounded-control text-primary/75 transition-colors hover:bg-primary/5 hover:text-primary" aria-label="Cerrar">
+            <X className="size-6" aria-hidden />
           </button>
         </div>
-        <div className="space-y-4 px-5 py-4">{children}</div>
-        {pie && <div className="flex flex-wrap justify-end gap-2 border-t border-primary/10 px-5 py-3">{pie}</div>}
+        <div className="space-y-4 px-5 py-5 sm:px-6">{children}</div>
+        {pie && <div className="flex flex-col gap-3 border-t border-borde bg-base/60 px-5 py-4 sm:flex-row sm:flex-wrap sm:justify-end sm:px-6 [&>*]:w-full sm:[&>*]:w-auto">{pie}</div>}
       </div>
     </div>,
     document.body,

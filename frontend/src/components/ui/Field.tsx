@@ -1,7 +1,12 @@
+import { AlertCircle } from 'lucide-react';
 import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 
+/*
+ * MASTER §5: label visible arriba (nunca solo placeholder), ayuda debajo, error debajo con
+ * ícono, alto 52 px. El borde primary/50 llega a 3,1:1 sobre blanco (WCAG 1.4.11).
+ */
 const CONTROL =
-  'mt-1 block w-full rounded-lg border border-primary/25 bg-white px-3 py-2 text-sm text-primary placeholder:text-primary/70 focus:border-secondary-strong focus:outline-none focus:ring-2 focus:ring-secondary/40 disabled:bg-primary/5 aria-[invalid=true]:border-danger';
+  'mt-2 block w-full min-w-0 min-h-13 rounded-control border border-primary/50 bg-white px-4 py-3 text-md text-primary shadow-xs transition-colors placeholder:text-primary/70 hover:border-primary/70 focus:border-secondary-strong focus:outline-none focus:ring-4 focus:ring-secondary/25 disabled:cursor-not-allowed disabled:bg-primary/5 disabled:text-primary/75 aria-[invalid=true]:border-danger-strong aria-[invalid=true]:ring-danger/15';
 
 interface Base {
   etiqueta: ReactNode;
@@ -9,24 +14,34 @@ interface Base {
   error?: string | undefined;
 }
 
+function MensajeError({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <p id={id} className="mt-2 flex items-start gap-1.5 text-sm font-semibold text-danger-strong">
+      <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />
+      <span>{children}</span>
+    </p>
+  );
+}
+
 function Envoltorio({ id, etiqueta, ayuda, error, requerido, children }: Base & { id: string; requerido?: boolean | undefined; children: ReactNode }) {
   return (
     <div>
-      <label htmlFor={id} className="block text-sm font-medium text-primary">
+      <label htmlFor={id} className="block text-md font-semibold text-primary">
         {etiqueta}
-        {requerido && <span className="text-danger-strong"> *</span>}
+        {requerido && (
+          <span className="text-danger-strong" aria-hidden>
+            {' '}
+            *
+          </span>
+        )}
       </label>
       {children}
       {ayuda && !error && (
-        <p id={`${id}-ayuda`} className="mt-1 text-xs text-primary/70">
+        <p id={`${id}-ayuda`} className="mt-2 text-sm text-primary/75">
           {ayuda}
         </p>
       )}
-      {error && (
-        <p id={`${id}-error`} className="mt-1 text-xs font-medium text-danger-strong">
-          {error}
-        </p>
-      )}
+      {error && <MensajeError id={`${id}-error`}>{error}</MensajeError>}
     </div>
   );
 }
@@ -50,7 +65,7 @@ export function Textarea({ etiqueta, ayuda, error, id, ...rest }: Base & Textare
   const cid = id ?? auto;
   return (
     <Envoltorio id={cid} etiqueta={etiqueta} ayuda={ayuda} error={error} requerido={rest.required}>
-      <textarea id={cid} className={CONTROL} rows={3} aria-invalid={error ? true : undefined} aria-describedby={describedBy(cid, ayuda, error)} {...rest} />
+      <textarea id={cid} className={`${CONTROL} min-h-28`} rows={3} aria-invalid={error ? true : undefined} aria-describedby={describedBy(cid, ayuda, error)} {...rest} />
     </Envoltorio>
   );
 }
@@ -60,7 +75,7 @@ export function Select({ etiqueta, ayuda, error, id, children, ...rest }: Base &
   const cid = id ?? auto;
   return (
     <Envoltorio id={cid} etiqueta={etiqueta} ayuda={ayuda} error={error} requerido={rest.required}>
-      <select id={cid} className={CONTROL} aria-invalid={error ? true : undefined} aria-describedby={describedBy(cid, ayuda, error)} {...rest}>
+      <select id={cid} className={`${CONTROL} cursor-pointer pr-10`} aria-invalid={error ? true : undefined} aria-describedby={describedBy(cid, ayuda, error)} {...rest}>
         {children}
       </select>
     </Envoltorio>
@@ -72,17 +87,20 @@ export function Checkbox({ etiqueta, error, id, ...rest }: { etiqueta: ReactNode
   const cid = id ?? auto;
   return (
     <div>
-      <div className="flex items-start gap-2">
-        <input id={cid} type="checkbox" className="mt-0.5 size-4 shrink-0 rounded border-primary/40 accent-primary" aria-invalid={error ? true : undefined} aria-describedby={error ? `${cid}-error` : undefined} {...rest} />
-        <label htmlFor={cid} className="text-sm text-primary">
+      <div className="flex items-start gap-3">
+        <input
+          id={cid}
+          type="checkbox"
+          className="mt-0.5 size-6 shrink-0 cursor-pointer rounded-md border-primary/50 accent-accent-strong disabled:cursor-not-allowed"
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${cid}-error` : undefined}
+          {...rest}
+        />
+        <label htmlFor={cid} className="cursor-pointer text-md text-primary">
           {etiqueta}
         </label>
       </div>
-      {error && (
-        <p id={`${cid}-error`} className="mt-1 text-xs font-medium text-danger-strong">
-          {error}
-        </p>
-      )}
+      {error && <MensajeError id={`${cid}-error`}>{error}</MensajeError>}
     </div>
   );
 }

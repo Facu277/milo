@@ -69,7 +69,7 @@ milo:
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
   reserva:
-    bloqueo-minutos: 15
+    bloqueo-minutos: 10
     politica-reprogramacion-horas: 48
     # Checkouts abiertos (PENDIENTE_PAGO con bloqueo vigente) simultáneos por cliente
     max-pendientes-por-cliente: 3

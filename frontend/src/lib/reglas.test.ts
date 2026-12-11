@@ -4,21 +4,21 @@ import { esRutaDeAccionValida, estimarDesfaseMs, evaluarReprogramacion, faltanAl
 const MIN = 60_000;
 const HORA = 60 * MIN;
 
-describe('contador de 15:00 del checkout', () => {
+describe('contador de 10:00 del checkout', () => {
   const creado = Date.parse('2026-12-11T10:00:00-03:00');
-  const expira = '2026-12-11T10:15:00-03:00';
+  const expira = '2026-12-11T10:10:00-03:00';
 
-  it('arranca en 15:00 al crear la reserva', () => {
-    expect(formatMinSeg(msRestantesBloqueo(expira, creado))).toBe('15:00');
+  it('arranca en 10:00 al crear la reserva', () => {
+    expect(formatMinSeg(msRestantesBloqueo(expira, creado))).toBe('10:00');
   });
 
   it('se calcula desde bloqueoExpiraEn del servidor, no decrementando un timer', () => {
-    expect(formatMinSeg(msRestantesBloqueo(expira, creado + 1000))).toBe('14:59');
-    expect(formatMinSeg(msRestantesBloqueo(expira, creado + 14 * MIN + 30_000))).toBe('00:30');
+    expect(formatMinSeg(msRestantesBloqueo(expira, creado + 1000))).toBe('09:59');
+    expect(formatMinSeg(msRestantesBloqueo(expira, creado + 9 * MIN + 30_000))).toBe('00:30');
   });
 
   it('llega a 00:00 y no queda negativo al vencer', () => {
-    expect(msRestantesBloqueo(expira, creado + 15 * MIN)).toBe(0);
+    expect(msRestantesBloqueo(expira, creado + 10 * MIN)).toBe(0);
     expect(formatMinSeg(msRestantesBloqueo(expira, creado + 20 * MIN))).toBe('00:00');
   });
 
@@ -26,11 +26,11 @@ describe('contador de 15:00 del checkout', () => {
     const relojLocalAdelantado = creado + 2 * MIN;
     const desfase = estimarDesfaseMs('2026-12-11T10:00:00-03:00', relojLocalAdelantado);
     expect(desfase).toBe(2 * MIN);
-    expect(formatMinSeg(msRestantesBloqueo(expira, relojLocalAdelantado, desfase))).toBe('15:00');
+    expect(formatMinSeg(msRestantesBloqueo(expira, relojLocalAdelantado, desfase))).toBe('10:00');
   });
 
-  it('nunca muestra más de 15:00 aunque el reloj local esté atrasado', () => {
-    expect(formatMinSeg(msRestantesBloqueo(expira, creado - 10 * MIN))).toBe('15:00');
+  it('nunca muestra más de 10:00 aunque el reloj local esté atrasado', () => {
+    expect(formatMinSeg(msRestantesBloqueo(expira, creado - 10 * MIN))).toBe('10:00');
   });
 
   it('ignora desfases absurdos y fechas inválidas', () => {

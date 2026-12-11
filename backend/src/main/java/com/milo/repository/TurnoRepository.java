@@ -96,7 +96,7 @@ public interface TurnoRepository extends JpaRepository<Turno, UUID> {
     /**
      * Turnos que ocupan la agenda de los empleados en una fecha: todos los activos
      * (estado distinto de CANCELADO/REPROGRAMADO, igual que la exclusion constraint de la
-     * BD), salvo los PENDIENTE_PAGO cuyo bloqueo de 15 min ya venció aunque el scheduler
+     * BD), salvo los PENDIENTE_PAGO cuyo bloqueo de 10 min ya venció aunque el scheduler
      * todavía no los haya liberado. Vencido = bloqueoExpiraEn &lt; ahora (doc 02 §2.4), por
      * eso un bloqueo que vence justo en este instante todavía bloquea (&gt;=).
      */

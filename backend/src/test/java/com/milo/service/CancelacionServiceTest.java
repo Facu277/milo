@@ -74,7 +74,7 @@ class CancelacionServiceTest {
     @Mock private NotificacionSimuladaService notificacionService;
     @Mock private AuthContext authContext;
 
-    private final ReservaProperties props = new ReservaProperties(15, 48, 3);
+    private final ReservaProperties props = new ReservaProperties(10, 48, 3);
     private CancelacionService service;
 
     private Negocio negocio;
@@ -401,6 +401,22 @@ class CancelacionServiceTest {
             assertThat(turno.getCanceladoPor()).isEqualTo(CanceladoPor.CLIENTE);
             assertThat(turno.getMotivoCancelacion()).isEqualTo(CancelacionService.MOTIVO_CLIENTE_SIN_PAGO);
             assertThat(turno.isReembolsado()).isFalse();
+        }
+
+        @ParameterizedTest
+        @NullSource
+        @ValueSource(booleans = false)
+        void checkoutPendienteSeCancelaSinAceptarLaNoDevolucion(Boolean acepto) {
+            turno.setEstado(EstadoTurno.PENDIENTE_PAGO);
+            turno.setMetodoPago(null);
+
+            service.cancelarPorCliente(turno.getId(), acepto == null ? null : new CancelacionClienteRequest(acepto));
+
+            assertThat(turno.getEstado()).isEqualTo(EstadoTurno.CANCELADO);
+            assertThat(turno.getCanceladoPor()).isEqualTo(CanceladoPor.CLIENTE);
+            assertThat(turno.getMotivoCancelacion()).isEqualTo(CancelacionService.MOTIVO_CLIENTE_SIN_PAGO);
+            assertThat(turno.isReembolsado()).isFalse();
+            verify(turnoRepository).save(turno);
         }
 
         @ParameterizedTest

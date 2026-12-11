@@ -11,12 +11,12 @@ import { formatARS, montoParaTransferir } from '../../lib/format';
  */
 export function DatosTransferenciaPanel({ datos }: { datos: DatosTransferencia }) {
   return (
-    <section aria-labelledby="datos-transferencia-titulo" className="rounded-lg border border-secondary/40 bg-secondary/5 p-4">
-      <h3 id="datos-transferencia-titulo" className="flex items-center gap-2 text-sm font-semibold">
-        <Landmark className="size-4 text-secondary-strong" aria-hidden />
+    <section aria-labelledby="datos-transferencia-titulo" className="rounded-control border border-secondary/40 bg-secondary/5 p-4 sm:p-5">
+      <h3 id="datos-transferencia-titulo" className="flex items-center gap-2 text-lg font-bold">
+        <Landmark className="size-5 shrink-0 text-secondary-strong" aria-hidden />
         Datos para transferir a {datos.negocioNombre}
       </h3>
-      <dl className="mt-3 divide-y divide-primary/10 text-sm">
+      <dl className="mt-3 divide-y divide-primary/10 text-md">
         <Fila titulo="Negocio">{datos.negocioNombre}</Fila>
         {datos.cbu && (
           <Fila titulo="CBU" accion={<BotonCopiar valor={datos.cbu} etiqueta="CBU" />}>
@@ -35,7 +35,7 @@ export function DatosTransferenciaPanel({ datos }: { datos: DatosTransferencia }
           <span className="font-mono">{datos.codigoReserva}</span>
         </Fila>
       </dl>
-      <p className="mt-3 text-xs text-primary/70">
+      <p className="mt-3 text-sm text-primary/75">
         Usá el código <span className="font-mono font-semibold">{datos.codigoReserva}</span> como concepto o referencia para que el negocio identifique tu pago.
       </p>
     </section>
@@ -44,9 +44,9 @@ export function DatosTransferenciaPanel({ datos }: { datos: DatosTransferencia }
 
 function Fila({ titulo, accion, children }: { titulo: string; accion?: ReactNode; children: ReactNode }) {
   return (
-    <div className="py-2">
-      <dt className="text-xs font-medium text-primary/70">{titulo}</dt>
-      <dd className="mt-0.5 flex items-start justify-between gap-3 text-primary">
+    <div className="py-3">
+      <dt className="text-sm font-semibold text-primary/75">{titulo}</dt>
+      <dd className="mt-1 flex items-center justify-between gap-3 text-primary">
         <span className="min-w-0">{children}</span>
         {accion}
       </dd>

@@ -39,28 +39,28 @@ export function AdminEmpleadosPage() {
     <div>
       <PageHeader
         titulo="Equipo"
-        descripcion="Prestadores y administradores del negocio, y qué servicios puede atender cada uno."
+        descripcion="Acá ves a las personas de tu negocio. Tocá “Servicios” para elegir qué atiende cada una, o “Sumar integrante” para agregar a alguien."
         acciones={
-          <Button variante="acento" onClick={() => setEditando('nuevo')} icono={<UserPlus className="size-4" aria-hidden />}>
+          <Button variante="acento" onClick={() => setEditando('nuevo')} icono={<UserPlus className="size-5" aria-hidden />}>
             Sumar integrante
           </Button>
         }
       />
       <ErrorAlert error={aDesactivar ? null : cambiarActivo.error} className="mb-4" />
-      <EstadoConsulta consulta={empleados} vacio={<Vacio titulo="Todavía no hay integrantes." />}>
+      <EstadoConsulta consulta={empleados} vacio={<Vacio titulo="Todavía no hay integrantes.">Tocá “Sumar integrante” para invitar a la primera persona de tu equipo.</Vacio>}>
         {(lista) => (
-          <ul className="grid gap-4 md:grid-cols-2">
+          <ul className="grid gap-5 md:grid-cols-2 [&>li]:min-w-0">
             {lista.map((e) => (
               <li key={e.id}>
-                <Card className="h-full space-y-3">
-                  <div className="flex items-start justify-between gap-2">
+                <Card className="flex h-full flex-col gap-4">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="font-semibold">{e.nombreCompleto}</p>
-                      <p className="truncate text-xs text-primary/70">
+                      <p className="text-lg font-bold">{e.nombreCompleto}</p>
+                      <p className="truncate text-sm text-primary/75">
                         {e.email}
                         {e.telefono ? ` · ${e.telefono}` : ''}
                       </p>
-                      <p className="text-xs text-primary/70">{e.especializacion ?? 'Sin especialización'}</p>
+                      <p className="text-sm text-primary/75">{e.especializacion ?? 'Sin especialización'}</p>
                     </div>
                     <div className="flex shrink-0 gap-1">
                       <Badge tono={e.rol === 'ADMIN' ? 'primario' : 'neutro'}>{e.rol === 'ADMIN' ? 'Admin' : 'Empleado'}</Badge>
@@ -68,11 +68,11 @@ export function AdminEmpleadosPage() {
                     </div>
                   </div>
                   <div>
-                    <p className="text-xs font-medium text-primary/70">Servicios habilitados</p>
+                    <p className="text-sm font-semibold text-primary/75">Servicios habilitados</p>
                     {e.servicios.length === 0 ? (
-                      <p className="text-sm text-warning-strong">Ninguno: no puede recibir reservas.</p>
+                      <p className="mt-1 text-sm font-semibold text-warning-strong">Ninguno: no puede recibir reservas.</p>
                     ) : (
-                      <div className="mt-1 flex flex-wrap gap-1">
+                      <div className="mt-2 flex flex-wrap gap-1.5">
                         {e.servicios.map((s) => (
                           <Badge key={s.servicioId} tono={s.activo ? 'secundario' : 'neutro'}>
                             {s.nombre}
@@ -81,7 +81,7 @@ export function AdminEmpleadosPage() {
                       </div>
                     )}
                   </div>
-                  <div className="flex flex-wrap gap-1">
+                  <div className="mt-auto flex flex-wrap gap-2">
                     <Button variante="secundario" tamanio="sm" onClick={() => setHabilitando(e.id)} icono={<ListChecks className="size-4" aria-hidden />}>
                       Servicios
                     </Button>
@@ -177,7 +177,7 @@ function EmpleadoModal({ empleado, onCerrar }: { empleado: Empleado | null; onCe
           <Button variante="secundario" onClick={onCerrar}>
             Cancelar
           </Button>
-          <Button cargando={mut.isPending} onClick={() => guardar()}>
+          <Button variante="acento" cargando={mut.isPending} onClick={() => guardar()}>
             Guardar
           </Button>
         </>
@@ -210,14 +210,14 @@ function HabilitacionModal({ empleado, onCerrar }: { empleado: Empleado; onCerra
   const habilitados = new Set(empleado.servicios.map((s) => s.servicioId));
 
   return (
-    <Modal abierto titulo={`Servicios de ${empleado.nombreCompleto}`} onCerrar={onCerrar} pie={<Button onClick={onCerrar}>Listo</Button>}>
-      <p className="text-sm text-primary/70">Solo se pueden reservar turnos con un par empleado/servicio habilitado. Quitar un servicio borra también sus franjas de agenda.</p>
+    <Modal abierto titulo={`Servicios de ${empleado.nombreCompleto}`} onCerrar={onCerrar} pie={<Button variante="acento" onClick={onCerrar}>Listo</Button>}>
+      <p className="text-md text-primary/75">Solo se pueden reservar turnos con un par empleado/servicio habilitado. Quitar un servicio borra también sus franjas de agenda.</p>
       {servicios.isPending ? (
         <Cargando />
       ) : servicios.error ? (
         <ErrorAlert error={servicios.error} />
       ) : (
-        <ul className="space-y-2">
+        <ul className="space-y-3">
           {servicios.data.map((s) => (
             <li key={s.id}>
               <Checkbox

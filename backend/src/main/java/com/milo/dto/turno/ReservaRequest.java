@@ -6,7 +6,7 @@ import java.time.LocalTime;
 import java.util.UUID;
 
 /**
- * Inicio de checkout del CLIENTE: crea el turno en {@code PENDIENTE_PAGO} con bloqueo de 15
+ * Inicio de checkout del CLIENTE: crea el turno en {@code PENDIENTE_PAGO} con bloqueo de 10
  * minutos. {@code empleadoId} opcional: {@code null} = "cualquier prestador disponible".
  * {@code negocioId} identifica el negocio elegido en el portal público (el cliente no
  * pertenece a ningún tenant).

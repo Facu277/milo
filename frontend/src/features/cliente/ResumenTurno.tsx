@@ -8,11 +8,11 @@ import { ETIQUETA_METODO_PAGO, formatARS, formatFechaLarga, formatHora, capitali
 export function ResumenTurno({ turno, titulo = 'Detalle del turno' }: { turno: Turno; titulo?: string }) {
   return (
     <Card>
-      <div className="flex items-start justify-between gap-2">
-        <h2 className="text-lg font-semibold">{titulo}</h2>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <h2 className="text-2xl font-bold">{titulo}</h2>
         <EstadoTurnoBadge estado={turno.estado} esperandoDecision={turno.esperandoDecisionCliente} />
       </div>
-      <dl className="mt-3 space-y-2 text-sm">
+      <dl className="mt-4 space-y-3 text-md">
         <Fila etiqueta="Código">{turno.codigoReserva}</Fila>
         <Fila etiqueta="Negocio">{turno.negocioNombre}</Fila>
         <Fila etiqueta="Servicio">{turno.servicioNombre}</Fila>
@@ -25,12 +25,12 @@ export function ResumenTurno({ turno, titulo = 'Detalle del turno' }: { turno: T
         </Fila>
         <Fila etiqueta="Lugar">
           <span className="flex items-start gap-1">
-            <MapPin className="mt-0.5 size-4 shrink-0 text-secondary-strong" aria-hidden />
+            <MapPin className="mt-1 size-4 shrink-0 text-secondary-strong" aria-hidden />
             {turno.lugar}
           </span>
         </Fila>
         <Fila etiqueta="Monto">
-          <span className="text-md font-bold">{formatARS(turno.montoArs)}</span>
+          <span className="text-xl font-bold">{formatARS(turno.montoArs)}</span>
         </Fila>
         {turno.metodoPago && <Fila etiqueta="Medio de pago">{ETIQUETA_METODO_PAGO[turno.metodoPago]}</Fila>}
         {turno.estado === 'CANCELADO' && (
@@ -44,9 +44,9 @@ export function ResumenTurno({ turno, titulo = 'Detalle del turno' }: { turno: T
 
 function Fila({ etiqueta, children }: { etiqueta: string; children: React.ReactNode }) {
   return (
-    <div className="grid grid-cols-[7rem_1fr] gap-2">
-      <dt className="text-primary/70">{etiqueta}</dt>
-      <dd className="font-medium">{children}</dd>
+    <div className="grid gap-x-3 sm:grid-cols-[8rem_1fr]">
+      <dt className="text-sm font-semibold text-primary/75 sm:text-md sm:font-normal">{etiqueta}</dt>
+      <dd className="min-w-0 font-semibold break-words">{children}</dd>
     </div>
   );
 }

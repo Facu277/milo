@@ -4,7 +4,7 @@ import org.springframework.http.HttpStatus;
 
 /**
  * 422. La solicitud es sintácticamente válida pero incumple una regla de negocio
- * (p. ej. reprogramación con menos de 48 hs, bloqueo de 15 min expirado, transición de
+ * (p. ej. reprogramación con menos de 48 hs, bloqueo de 10 min expirado, transición de
  * estado inválida). Las fases siguientes la extienden con excepciones específicas.
  */
 public class ReglaNegocioException extends MiloException {

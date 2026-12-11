@@ -33,7 +33,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
 
 /**
- * Regresión del 409 espurio tras el vencimiento del bloqueo de 15 min (docs/02 §2.4): la
+ * Regresión del 409 espurio tras el vencimiento del bloqueo de 10 min (docs/02 §2.4): la
  * disponibilidad ya mostraba el slot libre, pero {@code uk_turnos_slot_activo} /
  * {@code ex_turnos_sin_solapamiento} seguían contando el {@code PENDIENTE_PAGO} vencido hasta la
  * próxima pasada de {@link LiberacionBloqueosScheduler} (cada 60 s). En la suite los schedulers

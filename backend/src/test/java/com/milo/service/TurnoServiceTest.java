@@ -92,7 +92,7 @@ class TurnoServiceTest {
     @Mock private CodigoReservaGenerator codigoReservaGenerator;
     @Mock private AuthContext authContext;
 
-    private final ReservaProperties props = new ReservaProperties(15, 48, 3);
+    private final ReservaProperties props = new ReservaProperties(10, 48, 3);
     private TurnoService service;
 
     private Negocio negocio;
@@ -231,7 +231,7 @@ class TurnoServiceTest {
         }
 
         @Test
-        void debeCrearTurnoPendientePagoConBloqueoDeExactamente15Minutos() {
+        void debeCrearTurnoPendientePagoConBloqueoDeExactamente10Minutos() {
             stubReservaBase();
             stubEmpleadoHabilitado(sofia);
             when(agendaService.buscarSlotDisponible(negocio.getId(), servicio.getId(), sofia.getId(), MANIANA,
@@ -243,8 +243,8 @@ class TurnoServiceTest {
             verify(turnoRepository).saveAndFlush(captor.capture());
             Turno t = captor.getValue();
             assertThat(t.getEstado()).isEqualTo(EstadoTurno.PENDIENTE_PAGO);
-            assertThat(t.getBloqueoExpiraEn()).isEqualTo(AHORA.plusMinutes(15));
-            assertThat(t.getBloqueoExpiraEn().toInstant()).isEqualTo(CLOCK.instant().plusSeconds(900));
+            assertThat(t.getBloqueoExpiraEn()).isEqualTo(AHORA.plusMinutes(10));
+            assertThat(t.getBloqueoExpiraEn().toInstant()).isEqualTo(CLOCK.instant().plusSeconds(600));
             assertThat(t.getCodigoReserva()).isEqualTo(CODIGO);
             assertThat(t.getNegocio()).isSameAs(negocio);
             assertThat(t.getCliente()).isSameAs(cliente);
@@ -258,7 +258,7 @@ class TurnoServiceTest {
             assertThat(t.isReembolsado()).isFalse();
             assertThat(t.getCanceladoPor()).isNull();
             assertThat(r.estado()).isEqualTo(EstadoTurno.PENDIENTE_PAGO);
-            assertThat(r.bloqueoExpiraEn()).isEqualTo(AHORA.plusMinutes(15));
+            assertThat(r.bloqueoExpiraEn()).isEqualTo(AHORA.plusMinutes(10));
             assertThat(r.cancelable()).isTrue();
             assertThat(r.reprogramable()).isFalse();
             verifyNoInteractions(notificacionService);
@@ -490,7 +490,7 @@ class TurnoServiceTest {
             orden.verify(turnoRepository).saveAndFlush(any(Turno.class));
             assertThat(r.estado()).isEqualTo(EstadoTurno.PENDIENTE_PAGO);
             assertThat(r.empleadoId()).isEqualTo(sofia.getId());
-            assertThat(r.bloqueoExpiraEn()).isEqualTo(AHORA.plusMinutes(15));
+            assertThat(r.bloqueoExpiraEn()).isEqualTo(AHORA.plusMinutes(10));
             // Igual que el scheduler: la expiración no notifica.
             verifyNoInteractions(notificacionService);
         }

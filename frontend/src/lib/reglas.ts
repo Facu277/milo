@@ -1,7 +1,7 @@
 import type { Turno } from '../api/types';
 import { BLOQUEO_CHECKOUT_MS, HORAS_POLITICA_REPROGRAMACION, OFFSET_ARGENTINA } from './config';
 
-// ------------------------------------------------------------------ contador de 15:00
+// ------------------------------------------------------------------ contador de 10:00
 
 /**
  * Milisegundos que le quedan al bloqueo del checkout, calculados SIEMPRE desde
@@ -9,7 +9,7 @@ import { BLOQUEO_CHECKOUT_MS, HORAS_POLITICA_REPROGRAMACION, OFFSET_ARGENTINA } 
  *
  * @param desfaseMs reloj del cliente menos reloj del servidor (si se conoce): corrige un
  *                  reloj local adelantado o atrasado
- * @returns valor entre 0 y 15 minutos (un reloj local atrasado no muestra más de 15:00)
+ * @returns valor entre 0 y 10 minutos (un reloj local atrasado no muestra más de 10:00)
  */
 export function msRestantesBloqueo(bloqueoExpiraEn: string | null | undefined, ahoraMs: number, desfaseMs = 0): number {
   if (!bloqueoExpiraEn) return 0;
@@ -19,7 +19,7 @@ export function msRestantesBloqueo(bloqueoExpiraEn: string | null | undefined, a
   return Math.min(BLOQUEO_CHECKOUT_MS, Math.max(0, expira - ahoraServidor));
 }
 
-/** 900000 → "15:00"; redondea hacia arriba para no mostrar "00:00" con tiempo restante. */
+/** 600000 → "10:00"; redondea hacia arriba para no mostrar "00:00" con tiempo restante. */
 export function formatMinSeg(ms: number): string {
   const totalSeg = Math.max(0, Math.ceil(ms / 1000));
   const min = Math.floor(totalSeg / 60);

@@ -47,13 +47,15 @@ export function ReprogramarPage() {
   };
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4">
-      <Link to={`/mis-turnos/${t.id}`} className="inline-flex items-center gap-1 text-sm font-medium text-secondary-strong">
-        <ArrowLeft className="size-4" aria-hidden /> Volver al turno
-      </Link>
+    <div className="mx-auto max-w-6xl">
       <PageHeader
+        antes={
+          <Link to={`/mis-turnos/${t.id}`} className="inline-flex min-h-11 items-center gap-2 rounded-control text-md font-semibold text-secondary-strong hover:underline">
+            <ArrowLeft className="size-5" aria-hidden /> Volver al turno
+          </Link>
+        }
         titulo={t.esperandoDecisionCliente ? 'Reprogramar sin cargo' : 'Reprogramar turno'}
-        descripcion="Elegí un nuevo horario para el mismo servicio. El pago se traslada completo al turno nuevo."
+        descripcion="Elegí quién te atiende, el día y un horario libre para el mismo servicio. El pago se traslada completo al turno nuevo."
       />
       {!evaluacion.habilitado ? (
         <Alert tipo="advertencia" titulo="Este turno ya no se puede reprogramar">
@@ -62,8 +64,8 @@ export function ReprogramarPage() {
             : 'El estado actual del turno no permite reprogramarlo.'}
         </Alert>
       ) : (
-        <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
-          <Card>
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+          <Card className="min-w-0">
             <SelectorHorario
               negocioId={t.negocioId}
               servicioId={t.servicioId}
@@ -81,17 +83,17 @@ export function ReprogramarPage() {
               onSlot={setSlot}
             />
           </Card>
-          <div className="space-y-4">
-            <ResumenTurno turno={t} titulo="Turno actual" />
-            <Card>
-              <p className="text-sm text-primary/70">Nuevo horario</p>
-              <p className="font-semibold">{slot && fecha ? `${capitalizar(formatFechaLarga(fecha))} · ${formatHora(slot.horaInicio)} hs` : 'Elegí un horario'}</p>
-              {slot?.empleadoNombre && <p className="text-sm">con {slot.empleadoNombre}</p>}
+          <div className="min-w-0 space-y-4">
+            <Card className="border-t-4 border-t-accent">
+              <h2 className="text-sm font-semibold text-primary/75">Nuevo horario</h2>
+              <p className="mt-1 text-xl font-bold">{slot && fecha ? `${capitalizar(formatFechaLarga(fecha))} · ${formatHora(slot.horaInicio)} hs` : 'Elegí un horario'}</p>
+              {slot?.empleadoNombre && <p className="text-md">con {slot.empleadoNombre}</p>}
               <ErrorAlert error={reprogramar.error} className="mt-3" />
-              <Button variante="acento" className="mt-3 w-full" disabled={!slot} cargando={reprogramar.isPending} onClick={confirmar} icono={<CalendarClock className="size-4" aria-hidden />}>
+              <Button variante="acento" tamanio="lg" className="mt-4 w-full" disabled={!slot} cargando={reprogramar.isPending} onClick={confirmar} icono={<CalendarClock className="size-5" aria-hidden />}>
                 Confirmar reprogramación
               </Button>
             </Card>
+            <ResumenTurno turno={t} titulo="Turno actual" />
           </div>
         </div>
       )}
