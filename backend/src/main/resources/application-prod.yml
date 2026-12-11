@@ -1,0 +1,17 @@
+# Perfil prod: activar explícitamente con SPRING_PROFILES_ACTIVE=prod.
+# Sin seed de datos ficticios: Flyway aplica solo db/migration (esquema), nunca
+# db/seed-dev ni sus credenciales demo. El datasource, JWT_SECRET y CORS se leen
+# de variables de entorno (application.yml); no hay valores por defecto seguros.
+spring:
+  flyway:
+    locations: classpath:db/migration
+    # Un clean accidental borraría la base productiva.
+    clean-disabled: true
+  jpa:
+    show-sql: false
+
+logging:
+  level:
+    root: INFO
+    com.milo: INFO
+    org.flywaydb: INFO

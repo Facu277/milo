@@ -61,7 +61,8 @@ Milo/                         # Raíz del repositorio git
 │   ├── pom.xml
 │   └── src/
 │       ├── main/java/com/milo/...
-│       ├── main/resources/db/migration/
+│       ├── main/resources/db/migration/   # Esquema (todos los perfiles)
+│       ├── main/resources/db/seed-dev/    # Seed ficticio: solo perfiles dev y test
 │       └── test/java/com/milo/...   # JUnit 5 + Mockito
 └── frontend/                 # Fase 2 (Último paso): React 19.3.0 + Vite + Tailwind
 ```
@@ -109,7 +110,7 @@ Consultar siempre los documentos en `docs/` antes de implementar cada módulo:
 * `docs/02_modelo_datos_y_flujo_turnos.md`: Esquema relacional PostgreSQL, bloqueo de 15 min y máquina de estados.
 * `docs/03_pagos_cancelaciones_y_notificaciones.md`: Pagos simulados, política de 48 hs y bandeja de emails simulados.
 * `docs/04_marco_legal_argentina_ley_25326.md`: Consentimiento expreso, derechos ARCO y cláusula AAIP.
-* `docs/05_datos_ficticios_y_simulacion_mvp.md`: Seed de datos ficticios (`DataInitializer` / Flyway seed) y casos de prueba.
+* `docs/05_datos_ficticios_y_simulacion_mvp.md`: Seed de datos ficticios (Flyway en `db/seed-dev`, solo perfiles dev/test; producción corre con `SPRING_PROFILES_ACTIVE=prod` sin seed) y casos de prueba.
 * `docs/06_arquitectura_tecnica_y_plan_ejecucion.md`: Capas Spring Boot, plan de testing con Mockito y checklist de integración React.
 
 ---

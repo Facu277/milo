@@ -7,7 +7,7 @@ import org.testcontainers.utility.DockerImageName;
 /**
  * PostgreSQL 19 efímero (Testcontainers) compartido por TODOS los tests de integración de la
  * JVM (patrón singleton): se arranca una sola vez, en un puerto aleatorio, y Ryuk lo elimina al
- * terminar. Flyway aplica V1-V4 reales (incluido el seed) al levantar el primer contexto.
+ * terminar. Flyway aplica las migraciones reales (db/migration + db/seed-dev, perfil test) al levantar el primer contexto.
  *
  * <p>No se usa {@code @Container}: su ciclo de vida por clase detendría el contenedor mientras
  * el contexto de Spring cacheado todavía lo referencia.

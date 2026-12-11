@@ -8,6 +8,9 @@ spring:
     import:
       - optional:file:.env[.properties]
       - optional:file:../.env[.properties]
+  # Sin perfil explícito se usa dev (comodidad para el desarrollo local: carga el seed demo).
+  # PRODUCCIÓN debe arrancar SIEMPRE con un perfil explícito sin seed, p. ej.
+  # SPRING_PROFILES_ACTIVE=prod (ver application-prod.yml). Nunca dev ni test en prod.
   profiles:
     default: dev
 
@@ -32,6 +35,9 @@ spring:
         type:
           java_time_use_direct_jdbc: true
 
+  # Base: SOLO migraciones de esquema. El seed de datos ficticios (db/seed-dev, con
+  # credenciales demo de docs/05) se suma únicamente en application-dev.yml y
+  # application-test.yml; cualquier otro perfil (prod) migra sin datos demo.
   flyway:
     enabled: true
     locations: classpath:db/migration

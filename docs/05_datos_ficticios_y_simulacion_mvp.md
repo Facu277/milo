@@ -1,6 +1,11 @@
 # 05. Dataset Ficticio y Guía de Simulación para el MVP Educativo
 
-Este dataset debe cargarse automáticamente al iniciar el backend en perfil `dev` mediante migración Flyway (`V2__seed_datos_ficticios.sql`) o un `CommandLineRunner` idempotente.
+Este dataset se carga automáticamente **solo en los perfiles `dev` y `test`**, mediante migraciones Flyway ubicadas en `backend/src/main/resources/db/seed-dev/` (separadas del esquema en `db/migration/`):
+
+* `V2__seed_datos_ficticios.sql`: owner, negocios, usuarios de negocio, clientes, servicios, agendas, turnos `TRN-101`…`TRN-105` y cartera `cliente_negocio`.
+* `V3_1__seed_cbu_empleado_servicio.sql`: CBU de los negocios, habilitaciones `empleado_servicio` y agendas extra de la Barbería (depende del esquema de `V3`).
+
+`db/seed-dev` solo figura en `spring.flyway.locations` de `application-dev.yml` y `application-test.yml`. En **producción** (perfil explícito `prod`, ver `application-prod.yml`) Flyway aplica únicamente `db/migration` (`V1 → V3 → V4`): no se crean estas cuentas ni sus credenciales demo. Las contraseñas de abajo se documentan solo aquí; en el SQL viven únicamente como hashes BCrypt.
 
 ---
 

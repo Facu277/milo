@@ -156,7 +156,7 @@
                 </configuration>
             </plugin>
 
-            <!-- Tests de integración (*IT.java): PostgreSQL 19 real con Testcontainers, Flyway V1-V4,
+            <!-- Tests de integración (*IT.java): PostgreSQL 19 real con Testcontainers, Flyway (esquema + seed-dev),
                  seguridad HTTP y concurrencia. Corren en mvn verify (no en mvn test) y requieren
                  Docker. Usan el mismo argLine de JaCoCo, así que su cobertura se suma al jacoco.exec
                  que evalúa la regla check-service. -->

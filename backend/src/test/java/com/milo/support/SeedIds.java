@@ -2,7 +2,7 @@ package com.milo.support;
 
 import java.util.UUID;
 
-/** Identificadores deterministas del seed V2/V3 (docs/05). */
+/** Identificadores deterministas del seed db/seed-dev V2/V3_1 (docs/05). */
 public final class SeedIds {
 
     public static final UUID OWNER = UUID.fromString("00000000-0000-0000-0000-000000000001");

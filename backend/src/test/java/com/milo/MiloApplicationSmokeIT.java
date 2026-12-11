@@ -25,7 +25,7 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * Smoke de arranque (equivalente a {@code mvn spring-boot:run}): contexto COMPLETO con Tomcat real
- * en un puerto aleatorio, Flyway V1-V4, {@code ddl-auto=validate} de Hibernate contra el esquema
+ * en un puerto aleatorio, Flyway (esquema + seed), {@code ddl-auto=validate} de Hibernate contra el esquema
  * migrado, cadena de seguridad JWT y tráfico HTTP real.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,

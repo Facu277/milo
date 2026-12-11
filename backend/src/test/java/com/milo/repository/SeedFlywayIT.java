@@ -13,19 +13,20 @@ import org.junit.jupiter.api.Test;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Las migraciones reales V1-V4 se aplican sobre PostgreSQL 19 y el seed (V2 + V3) es coherente
- * con docs/05. Solo lectura.
+ * Perfil test: las migraciones de esquema (db/migration: V1, V3, V4) más el seed demo
+ * (db/seed-dev: V2, V3.1) se aplican sobre PostgreSQL 19 y el seed es coherente con docs/05.
+ * Solo lectura. La contraparte sin seed (producción) es {@link MigracionesSinSeedIT}.
  */
 @Transactional
-@DisplayName("Flyway V1-V4 + seed docs/05 sobre PostgreSQL 19 real")
+@DisplayName("Flyway esquema + seed-dev (docs/05) sobre PostgreSQL 19 real")
 class SeedFlywayIT extends IntegracionTestBase {
 
     @Test
-    void flywayAplicoLasCuatroMigracionesSinErrores() {
+    void flywayAplicoEsquemaYSeedEnOrdenSinErrores() {
         List<Map<String, Object>> historial = jdbc.queryForList(
                 "select version, success from flyway_schema_history where version is not null order by installed_rank");
 
-        assertThat(historial).extracting(f -> f.get("version")).containsExactly("1", "2", "3", "4");
+        assertThat(historial).extracting(f -> f.get("version")).containsExactly("1", "2", "3", "3.1", "4");
         assertThat(historial).allSatisfy(f -> assertThat(f.get("success")).isEqualTo(true));
     }
 
@@ -76,7 +77,7 @@ class SeedFlywayIT extends IntegracionTestBase {
         assertThat(kinesio.get("motivo_suspension")).isEqualTo("Documentación comercial pendiente de verificación.");
         assertThat(kinesio.get("cbu")).isNull();
 
-        // V3: consentimiento Ley 25.326 art. 5 completado para todos los negocios existentes.
+        // V3: backfill del consentimiento Ley 25.326 art. 5 sobre los negocios del seed V2.
         assertThat(jdbc.queryForObject(
                 "select count(*) from negocios where acepto_ley_25326 = true and fecha_consentimiento is not null",
                 Long.class)).isEqualTo(3);

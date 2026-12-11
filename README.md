@@ -20,6 +20,11 @@ cd backend && mvn clean test  # suite unitaria (JUnit 5 + Mockito)
 cd backend && mvn spring-boot:run
 ```
 
+### Perfiles y datos de demo
+
+- `dev` (perfil por defecto) y `test`: Flyway aplica el esquema (`db/migration`) **y** el seed ficticio de `docs/05` (`db/seed-dev`), con las cuentas demo.
+- `prod`: activar explícitamente (`SPRING_PROFILES_ACTIVE=prod`). Solo esquema, sin seed ni credenciales demo.
+
 ## Flujo Git
 
 - `main`: solo versiones estables y etiquetadas (`vX.Y.Z`).

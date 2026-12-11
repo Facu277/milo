@@ -6,6 +6,8 @@ spring:
     show-sql: false
   flyway:
     enabled: true
+    # Esquema + seed de datos ficticios (docs/05), igual que dev.
+    locations: classpath:db/migration,classpath:db/seed-dev
     clean-disabled: true
 
 server:

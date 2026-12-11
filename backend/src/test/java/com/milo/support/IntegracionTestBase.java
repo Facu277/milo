@@ -20,7 +20,7 @@ import org.springframework.test.context.DynamicPropertySource;
 
 /**
  * Base de los tests de integración: contexto Spring completo (perfil {@code test}) contra el
- * PostgreSQL 19 de {@link PostgresContenedor}, con Flyway V1-V4 reales, MockMvc y los schedulers
+ * PostgreSQL 19 de {@link PostgresContenedor}, con Flyway real (esquema + seed docs/05), MockMvc y los schedulers
  * desactivados ({@code milo.scheduling.enabled=false}).
  *
  * <p>Todas las subclases comparten la MISMA configuración, así Spring cachea un único contexto

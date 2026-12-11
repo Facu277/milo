@@ -89,7 +89,7 @@ class TurnoServiceIT extends IntegracionTestBase {
         TurnoResponse diego = turnoService.iniciarReserva(
                 new ReservaRequest(NEGOCIO_BARBERIA, SRV_CORTE_CLASICO, DIEGO_ADMIN, martes, LocalTime.of(11, 0)));
 
-        // Lucas 50 min (V2) y Diego 55 min (V3) para Corte Clásico + Barba.
+        // Lucas 50 min (V2) y Diego 55 min (V3_1) para Corte Clásico + Barba.
         assertThat(horaFin(lucas.id())).isEqualTo(LocalTime.of(10, 50));
         assertThat(horaFin(diego.id())).isEqualTo(LocalTime.of(11, 55));
     }
