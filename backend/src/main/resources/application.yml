@@ -25,6 +25,12 @@ spring:
       hibernate:
         jdbc:
           time_zone: America/Argentina/Buenos_Aires
+        # LocalDate/LocalTime (columnas DATE/TIME) son hora de reloj del local: se envían y leen
+        # tal cual vía setObject/getObject del driver, sin convertir por el huso de la JVM.
+        # Sin esto, con la JVM en UTC (contenedor Docker) las horas de agenda y turnos se
+        # corrían 3 hs (ver ServidorEnUtcIT).
+        type:
+          java_time_use_direct_jdbc: true
 
   flyway:
     enabled: true
