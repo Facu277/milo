@@ -8,7 +8,13 @@ import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.util.ArrayDeque;
+import java.util.Collections;
+import java.util.Deque;
+import java.util.IdentityHashMap;
 import java.util.Locale;
+import java.util.Set;
+import org.hibernate.JDBCException;
 import org.springframework.dao.DataIntegrityViolationException;
 
 /**
@@ -97,11 +103,47 @@ public final class ReglasTurno {
      * {@code true} si PostgreSQL abortó la transacción por deadlock (SQLSTATE 40P01). Al
      * insertar un turno solo ocurre cuando varias reservas compiten en simultáneo por el mismo
      * rango del mismo empleado (índice único + exclusion constraint): se trata como slot tomado.
+     *
+     * <p>Spring puede entregar el deadlock con distintos envoltorios según el punto en que se
+     * detecte ({@code CannotAcquireLockException}, {@code PessimisticLockingFailureException},
+     * {@code DataIntegrityViolationException}, {@code JpaSystemException},
+     * {@code TransactionSystemException}, {@code PersistenceException} de Hibernate...). Por
+     * eso no se mira el tipo externo sino el SQLSTATE en TODA la cadena: causas,
+     * {@link SQLException#getNextException()} (lotes JDBC), excepciones suprimidas y el
+     * SQLSTATE que expone {@link org.hibernate.JDBCException}.
      */
     public static boolean esDeadlock(Throwable ex) {
-        for (Throwable t = ex; t != null; t = t.getCause() == t ? null : t.getCause()) {
-            if (t instanceof SQLException sql && SQLSTATE_DEADLOCK.equals(sql.getSQLState())) {
+        return tieneSqlState(ex, SQLSTATE_DEADLOCK);
+    }
+
+    /** Busca el SQLSTATE indicado en toda la cadena de causas (con protección contra ciclos). */
+    static boolean tieneSqlState(Throwable ex, String sqlState) {
+        Set<Throwable> visitadas = Collections.newSetFromMap(new IdentityHashMap<>());
+        Deque<Throwable> pendientes = new ArrayDeque<>();
+        if (ex != null) {
+            pendientes.push(ex);
+        }
+        while (!pendientes.isEmpty()) {
+            Throwable t = pendientes.pop();
+            if (!visitadas.add(t)) {
+                continue;
+            }
+            if (t instanceof SQLException sql) {
+                if (sqlState.equals(sql.getSQLState())) {
+                    return true;
+                }
+                if (sql.getNextException() != null) {
+                    pendientes.push(sql.getNextException());
+                }
+            }
+            if (t instanceof JDBCException jdbc && sqlState.equals(jdbc.getSQLState())) {
                 return true;
+            }
+            if (t.getCause() != null) {
+                pendientes.push(t.getCause());
+            }
+            for (Throwable suprimida : t.getSuppressed()) {
+                pendientes.push(suprimida);
             }
         }
         return false;

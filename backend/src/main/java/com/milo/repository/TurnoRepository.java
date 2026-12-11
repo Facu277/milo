@@ -19,6 +19,7 @@ import java.util.UUID;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.data.repository.query.Param;
@@ -224,4 +225,31 @@ public interface TurnoRepository extends JpaRepository<Turno, UUID> {
     @Query("select t.cliente.id as clienteId, count(t) as total from Turno t "
             + "where t.negocio.id = :negocioId and t.estado = " + ESTADO + "FINALIZADO group by t.cliente.id")
     List<ConteoPorCliente> contarFinalizadosPorCliente(@Param("negocioId") UUID negocioId);
+
+    // ------------------------------------------------------------------
+    // Supresión ARCO del cliente (PrivacidadArcoService)
+    // ------------------------------------------------------------------
+
+    /**
+     * Turnos no terminales del cliente ({@code PENDIENTE_PAGO}, {@code CONFIRMADO},
+     * {@code EN_CURSO}) tomados con {@code FOR UPDATE}, para serializar la supresión con un pago
+     * o una cancelación concurrente del mismo turno.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select t from Turno t where t.cliente.id = :clienteId and t.estado in (" + ESTADO + "PENDIENTE_PAGO, "
+            + ESTADO + "CONFIRMADO, " + ESTADO + "EN_CURSO)")
+    List<Turno> bloquearNoTerminalesDeCliente(@Param("clienteId") UUID clienteId);
+
+    long countByClienteId(UUID clienteId);
+
+    /**
+     * Supresión ARCO: el nombre del comprobante de transferencia lo eligió el cliente al subirlo
+     * y puede contener datos personales; se reemplaza por uno neutro conservando que existió.
+     *
+     * @return cantidad de turnos actualizados
+     */
+    @Modifying(flushAutomatically = true)
+    @Query("update Turno t set t.comprobanteUrl = concat(:prefijo, t.codigoReserva, '/comprobante-suprimido') "
+            + "where t.cliente.id = :clienteId and t.comprobanteUrl is not null")
+    int disociarComprobantesDeCliente(@Param("clienteId") UUID clienteId, @Param("prefijo") String prefijo);
 }

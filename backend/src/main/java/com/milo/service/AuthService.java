@@ -186,7 +186,8 @@ public class AuthService {
      * así que sin esto un ADMIN/EMPLEADO seguiría operando hasta que expire su token aunque
      * el Owner deshabilite el negocio.
      *
-     * @throws TokenInvalidoException        (401) la cuenta ya no existe, fue anonimizada o cambió de rol
+     * @throws TokenInvalidoException        (401) la cuenta ya no existe, fue anonimizada, cambió de rol
+     *                                       o (CLIENTE) cambió su email por rectificación ARCO
      * @throws NegocioDeshabilitadoException (403) el negocio fue deshabilitado
      * @throws CuentaInactivaException       (403) el usuario del negocio fue dado de baja
      */
@@ -208,7 +209,10 @@ public class AuthService {
                 validarUsuarioNegocioOperativo(u);
             }
             case CLIENTE -> {
-                if (!clienteRepository.existsByIdAndAnonimizadoFalse(usuario.id())) {
+                // Además de existir y no estar anonimizado, el email del token debe ser el actual:
+                // la rectificación ARCO del email invalida los tokens emitidos con el anterior
+                // (el email del token resuelve, por ejemplo, la bandeja de emails del cliente).
+                if (!clienteRepository.existsVigenteByIdAndEmail(usuario.id(), normalizarEmail(usuario.email()))) {
                     throw TokenInvalidoException.sesionNoVigente();
                 }
             }
@@ -244,6 +248,15 @@ public class AuthService {
         Negocio negocio = usuario.getNegocio();
         return emitir(new UsuarioAutenticado(usuario.getId(), usuario.getEmail(), usuario.getRol(), negocio.getId()),
                 usuario.getNombreCompleto(), negocio.getNombre());
+    }
+
+    /**
+     * Emite un token nuevo para un cliente (rectificación ARCO del email: el JWT lleva el email
+     * y el anterior deja de ser vigente). No revalida contraseña: el llamador ya está autenticado.
+     */
+    public AuthResponse emitirTokenCliente(Cliente cliente) {
+        return emitir(new UsuarioAutenticado(cliente.getId(), cliente.getEmail(), RolSistema.CLIENTE, null),
+                cliente.getNombreCompleto(), null);
     }
 
     private void igualarTiempoDeRespuesta(String password) {
