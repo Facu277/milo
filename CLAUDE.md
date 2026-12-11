@@ -37,7 +37,7 @@ Este archivo define el contexto maestro, la arquitectura tecnológica, las regla
 
 **ESTRICTAMENTE OBLIGATORIO:**
 1. **NO iniciar ni generar código del Frontend (`frontend/`)** hasta que el Backend (`backend/`) esté completamente implementado, compilando sin errores y con **toda la suite de tests unitarios (JUnit 5 + Mockito) ejecutada y aprobada al 100%** mediante `mvn test`.
-2. Cada servicio de negocio (`AuthService`, `OwnerService`, `NegocioService`, `ServicioService`, `AgendaService`, `TurnoService`, `PagoSimuladoService`, `CancelacionService`, `NotificacionSimuladaService`, `MetricasAdminService`, `PrivacidadArcoService`) debe contar con sus pruebas unitarias en `src/test/java/...` cubriendo casos felices, excepciones de negocio y reglas de borde (bloqueo de 15 min, regla de 48 hs, reembolso por emergencia del empleado, aislamiento multi-tenant).
+2. Cada servicio de negocio (`AuthService`, `OwnerService`, `NegocioService`, `ServicioService`, `EmpleadoService`, `AgendaService`, `CarteraClienteService`, `TurnoService`, `PagoSimuladoService`, `CancelacionService`, `NotificacionSimuladaService`, `MetricasAdminService`, `PrivacidadArcoService`) debe contar con sus pruebas unitarias en `src/test/java/...` cubriendo casos felices, excepciones de negocio y reglas de borde (bloqueo de 15 min, regla de 48 hs, reembolso por emergencia del empleado, aislamiento multi-tenant).
 
 ---
 

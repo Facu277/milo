@@ -86,7 +86,7 @@ public class AuthService {
         String email = normalizarEmail(request.email());
         String password = request.password();
 
-        Optional<Owner> owner = ownerRepository.findByEmailIgnoreCase(email);
+        Optional<Owner> owner = ownerRepository.findByEmailNormalizado(email);
         if (owner.isPresent()) {
             Owner o = owner.get();
             verificarPassword(password, o.getPasswordHash());
@@ -94,7 +94,7 @@ public class AuthService {
                     o.getNombre(), null);
         }
 
-        Optional<UsuarioNegocio> usuarioNegocio = usuarioNegocioRepository.findByEmailIgnoreCase(email);
+        Optional<UsuarioNegocio> usuarioNegocio = usuarioNegocioRepository.findByEmailNormalizado(email);
         if (usuarioNegocio.isPresent()) {
             UsuarioNegocio u = usuarioNegocio.get();
             verificarPassword(password, u.getPasswordHash());
@@ -105,7 +105,7 @@ public class AuthService {
                     u.getNombreCompleto(), negocio.getNombre());
         }
 
-        Optional<Cliente> cliente = clienteRepository.findByEmailIgnoreCaseAndAnonimizadoFalse(email);
+        Optional<Cliente> cliente = clienteRepository.findByEmailNormalizadoAndAnonimizadoFalse(email);
         if (cliente.isPresent()) {
             Cliente c = cliente.get();
             verificarPassword(password, c.getPasswordHash());
@@ -149,7 +149,7 @@ public class AuthService {
         try {
             guardado = clienteRepository.saveAndFlush(cliente);
         } catch (DataIntegrityViolationException ex) {
-            // Carrera entre el exists y el insert: uk_clientes_email.
+            // Carrera entre el exists y el insert: uk_clientes_email_lower (V4).
             throw new EmailYaRegistradoException();
         }
         log.info("Cliente registrado id={}", guardado.getId());
@@ -224,10 +224,26 @@ public class AuthService {
         return EmailNormalizer.normalizar(email);
     }
 
-    private boolean emailRegistrado(String email) {
-        return ownerRepository.existsByEmailIgnoreCase(email)
-                || usuarioNegocioRepository.existsByEmailIgnoreCase(email)
-                || clienteRepository.existsByEmailIgnoreCase(email);
+    /**
+     * {@code true} si el email (ya normalizado) pertenece a cualquier cuenta: owners,
+     * usuarios_negocio o clientes (incluye anonimizados, cuyo email reemplazado sigue
+     * ocupando su lugar). Lo reutilizan el registro de negocio y el alta de empleados.
+     */
+    @Transactional(readOnly = true)
+    public boolean emailRegistrado(String email) {
+        return ownerRepository.existsByEmailNormalizado(email)
+                || usuarioNegocioRepository.existsByEmailNormalizado(email)
+                || clienteRepository.existsByEmailNormalizado(email);
+    }
+
+    /**
+     * Emite el token de un ADMIN/EMPLEADO recién creado (registro público de negocio).
+     * No revalida contraseña: el llamador acaba de crear la cuenta en la misma transacción.
+     */
+    public AuthResponse emitirTokenUsuarioNegocio(UsuarioNegocio usuario) {
+        Negocio negocio = usuario.getNegocio();
+        return emitir(new UsuarioAutenticado(usuario.getId(), usuario.getEmail(), usuario.getRol(), negocio.getId()),
+                usuario.getNombreCompleto(), negocio.getNombre());
     }
 
     private void igualarTiempoDeRespuesta(String password) {

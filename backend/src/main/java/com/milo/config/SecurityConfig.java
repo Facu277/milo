@@ -5,6 +5,7 @@ import com.milo.config.security.JwtService;
 import com.milo.config.security.RestAccessDeniedHandler;
 import com.milo.config.security.RestAuthenticationEntryPoint;
 import com.milo.service.AuthService;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -23,13 +24,19 @@ import org.springframework.web.cors.CorsConfigurationSource;
  * <ul>
  *   <li>Sin sesión HTTP, sin CSRF (API con Bearer token), sin form login ni HTTP Basic.</li>
  *   <li>CORS desde {@code milo.cors.allowed-origins}.</li>
- *   <li>Públicos: login, registro de cliente y portal público ({@code GET /api/v1/publico/**}).
- *       Todo lo demás exige autenticación; la autorización fina por rol se hace con
- *       {@code @PreAuthorize} en los controllers ({@link EnableMethodSecurity}).</li>
+ *   <li>Públicos: login, registro de cliente, registro de negocio y portal público
+ *       ({@code GET /api/v1/publico/**}). Todo lo demás exige autenticación.</li>
+ *   <li>Autorización en dos niveles: reglas gruesas por prefijo de URL acá
+ *       ({@code /owner/**}, {@code /admin/**}, {@code /empleado/**}) y {@code @PreAuthorize}
+ *       por rol en cada controller ({@link EnableMethodSecurity}).</li>
+ *   <li>Solo se activa en aplicaciones web servlet: los handlers 401/403 dependen del
+ *       {@code HandlerExceptionResolver} de Spring MVC, que no existe con
+ *       {@code spring.main.web-application-type=none} (p. ej. tareas batch o tests sin web).</li>
  *   <li>401/403 en {@code ProblemDetail} vía {@link RestAuthenticationEntryPoint} y
  *       {@link RestAccessDeniedHandler}.</li>
  * </ul>
  */
+@ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
@@ -37,7 +44,8 @@ public class SecurityConfig {
 
     public static final String[] ENDPOINTS_PUBLICOS_POST = {
             "/api/v1/auth/login",
-            "/api/v1/auth/registro-cliente"
+            "/api/v1/auth/registro-cliente",
+            "/api/v1/publico/registro-negocio"
     };
 
     public static final String[] ENDPOINTS_PUBLICOS_GET = {
@@ -67,6 +75,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, ENDPOINTS_PUBLICOS_POST).permitAll()
                         .requestMatchers(HttpMethod.GET, ENDPOINTS_PUBLICOS_GET).permitAll()
                         .requestMatchers("/error").permitAll()
+                        .requestMatchers("/api/v1/owner/**").hasRole("OWNER")
+                        .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
+                        // El ADMIN también puede prestar servicios y tener agenda propia (docs/01 §2.2).
+                        .requestMatchers("/api/v1/empleado/**").hasAnyRole("EMPLEADO", "ADMIN")
                         .anyRequest().authenticated())
                 .addFilterBefore(new JwtAuthenticationFilter(jwtService, authService),
                         UsernamePasswordAuthenticationFilter.class);
