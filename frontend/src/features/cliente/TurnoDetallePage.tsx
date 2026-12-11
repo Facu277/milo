@@ -6,7 +6,7 @@ import type { Turno } from '../../api/types';
 import { Alert } from '../../components/ui/Alert';
 import { Button } from '../../components/ui/Button';
 import { clasesBoton } from '../../components/ui/clases';
-import { PageHeader } from '../../components/ui/Card';
+import { Card, PageHeader } from '../../components/ui/Card';
 import { Cargando, ErrorAlert } from '../../components/ui/Estados';
 import { Checkbox } from '../../components/ui/Field';
 import { Modal } from '../../components/ui/Modal';
@@ -38,14 +38,22 @@ export function TurnoDetallePage({ accion = 'ver' }: { accion?: 'ver' | 'cancela
   const accionEfectiva = accion === 'cancelar' && t.esperandoDecisionCliente ? 'reembolso' : accion;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
-      <Link to="/mis-turnos" className="inline-flex items-center gap-1 text-sm font-medium text-secondary-strong">
-        <ArrowLeft className="size-4" aria-hidden /> Mis turnos
-      </Link>
-      <PageHeader titulo={`Turno ${t.codigoReserva}`} />
+    <div className="mx-auto max-w-3xl space-y-5">
+      <PageHeader
+        antes={
+          <Link to="/mis-turnos" className="inline-flex min-h-11 items-center gap-2 rounded-control text-md font-semibold text-secondary-strong hover:underline">
+            <ArrowLeft className="size-5" aria-hidden /> Mis turnos
+          </Link>
+        }
+        titulo={`Turno ${t.codigoReserva}`}
+        descripcion="Revisá los datos de tu turno. Desde acá podés reprogramarlo o cancelarlo."
+      />
       {exito && <Alert tipo="exito">{exito}</Alert>}
       <ResumenTurno turno={t} />
-      <AccionesTurnoCliente turno={t} conDetalle={false} />
+      <Card>
+        <h2 className="mb-3 text-xl font-bold">¿Qué querés hacer?</h2>
+        <AccionesTurnoCliente turno={t} conDetalle={false} />
+      </Card>
       <PoliticaCancelacion />
       {accionEfectiva === 'cancelar' && <DialogoCancelar turno={t} onCerrar={cerrar} />}
       {accionEfectiva === 'reembolso' && <DialogoReembolso turno={t} onCerrar={cerrar} />}
@@ -61,7 +69,7 @@ function DialogoCancelar({ turno, onCerrar }: { turno: Turno; onCerrar: () => vo
   if (!turno.cancelable) {
     return (
       <Modal abierto titulo="No se puede cancelar" onCerrar={onCerrar} pie={<Button onClick={onCerrar}>Entendido</Button>}>
-        <p className="text-sm">Este turno ya no admite cancelación (estado actual: {turno.estado.toLowerCase().replace('_', ' ')}).</p>
+        <p className="text-md">Este turno ya no admite cancelación (estado actual: {turno.estado.toLowerCase().replace('_', ' ')}).</p>
       </Modal>
     );
   }
@@ -88,15 +96,15 @@ function DialogoCancelar({ turno, onCerrar }: { turno: Turno; onCerrar: () => vo
         </>
       }
     >
-      <div className="rounded-lg border-2 border-danger bg-danger/10 p-3 text-sm font-semibold text-danger-strong" role="alert">
+      <div className="rounded-control border-2 border-danger bg-danger-suave p-4 text-md font-bold text-danger-strong" role="alert">
         {ADVERTENCIA_NO_REEMBOLSO}
       </div>
-      <p className="text-sm">
+      <p className="text-md">
         El negocio retiene el 100 % de lo abonado (<strong>{formatARS(turno.montoArs)}</strong>) en concepto de reserva de agenda.
         {turno.reprogramable && ' Todavía podés reprogramarlo sin costo en lugar de cancelarlo.'}
       </p>
       {turno.reprogramable && (
-        <Link to={`/mis-turnos/${turno.id}/reprogramar`} className={clasesBoton('primario', 'sm')}>
+        <Link to={`/mis-turnos/${turno.id}/reprogramar`} className={`${clasesBoton('secundario')} w-full`}>
           Prefiero reprogramar sin costo
         </Link>
       )}
@@ -113,7 +121,7 @@ function DialogoReembolso({ turno, onCerrar }: { turno: Turno; onCerrar: () => v
   if (!turno.esperandoDecisionCliente) {
     return (
       <Modal abierto titulo="Reembolso no disponible" onCerrar={onCerrar} pie={<Button onClick={onCerrar}>Entendido</Button>}>
-        <p className="text-sm">El reembolso del 100 % solo aplica cuando el prestador cancela tu turno por un imprevisto y todavía no elegiste qué hacer.</p>
+        <p className="text-md">El reembolso del 100 % solo aplica cuando el prestador cancela tu turno por un imprevisto y todavía no elegiste qué hacer.</p>
       </Modal>
     );
   }
@@ -140,13 +148,13 @@ function DialogoReembolso({ turno, onCerrar }: { turno: Turno; onCerrar: () => v
         </>
       }
     >
-      <p className="text-sm">
+      <p className="text-md">
         El prestador canceló tu turno por un imprevisto{turno.motivoCancelacion ? ` (“${turno.motivoCancelacion}”)` : ''}. Si confirmás, se cancela definitivamente y se te
         reembolsa el <strong>100 %: {formatARS(turno.montoArs)}</strong>.
       </p>
-      <p className="text-sm">
+      <p className="text-md">
         También podés{' '}
-        <Link to={`/mis-turnos/${turno.id}/reprogramar`} className="font-medium text-secondary-strong underline">
+        <Link to={`/mis-turnos/${turno.id}/reprogramar`} className="font-semibold text-secondary-strong underline underline-offset-2">
           reprogramarlo sin cargo
         </Link>
         .

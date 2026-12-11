@@ -12,14 +12,14 @@ import { useAhora } from '../../lib/reloj';
 export function PoliticaCancelacion({ compacta = false }: { compacta?: boolean }) {
   if (compacta) {
     return (
-      <p className="text-xs text-primary/70">
+      <p className="text-sm text-primary/75">
         Reprogramación sin costo hasta {HORAS_POLITICA_REPROGRAMACION} hs antes. Si cancelás sin reprogramar, no se devuelve el dinero.
       </p>
     );
   }
   return (
     <Alert tipo="info" titulo="Política de reprogramación y cancelación">
-      <ul className="list-disc space-y-1 pl-4">
+      <ul className="list-disc space-y-1.5 pl-5 text-md">
         <li>
           Podés <strong>reprogramar sin costo</strong> si faltan {HORAS_POLITICA_REPROGRAMACION} hs o más para el turno: el pago pasa completo al nuevo horario.
         </li>
@@ -57,7 +57,7 @@ export function AccionesTurnoCliente({ turno, conDetalle = true }: { turno: Turn
 
   if (turno.esperandoDecisionCliente) {
     return (
-      <div className="space-y-2">
+      <div className="space-y-3">
         <Alert tipo="advertencia" titulo="El prestador canceló este turno por un imprevisto">
           {turno.motivoCancelacion && <p>Motivo: {turno.motivoCancelacion}</p>}
           <p>Elegí qué preferís hacer: no tiene costo para vos.</p>
@@ -76,7 +76,7 @@ export function AccionesTurnoCliente({ turno, conDetalle = true }: { turno: Turn
 
   const mostrarReprogramar = turno.estado === 'CONFIRMADO';
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
       <div className="flex flex-wrap gap-2">
         {conDetalle && (
           <Link to={`/mis-turnos/${turno.id}`} className={clasesBoton('secundario', 'sm')}>
@@ -85,11 +85,11 @@ export function AccionesTurnoCliente({ turno, conDetalle = true }: { turno: Turn
         )}
         {mostrarReprogramar &&
           (reprogramacion.habilitado ? (
-            <Link to={`/mis-turnos/${turno.id}/reprogramar`} className={clasesBoton('primario', 'sm')}>
+            <Link to={`/mis-turnos/${turno.id}/reprogramar`} className={clasesBoton('secundario', 'sm')}>
               <CalendarClock className="size-4" aria-hidden /> Reprogramar
             </Link>
           ) : (
-            <button type="button" disabled className={clasesBoton('primario', 'sm')} aria-describedby={`aviso-48-${turno.id}`}>
+            <button type="button" disabled className={clasesBoton('secundario', 'sm')} aria-describedby={`aviso-48-${turno.id}`}>
               <CalendarClock className="size-4" aria-hidden /> Reprogramar
             </button>
           ))}
@@ -100,8 +100,8 @@ export function AccionesTurnoCliente({ turno, conDetalle = true }: { turno: Turn
         )}
       </div>
       {mostrarReprogramar && reprogramacion.motivo === 'menos-de-48hs' && (
-        <p id={`aviso-48-${turno.id}`} className="flex items-start gap-1 text-xs font-medium text-warning-strong">
-          <AlertTriangle className="size-4 shrink-0" aria-hidden />
+        <p id={`aviso-48-${turno.id}`} className="flex items-start gap-2 text-sm font-semibold text-warning-strong">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
           {horas > 0
             ? `Faltan menos de ${HORAS_POLITICA_REPROGRAMACION} hs para el turno: ya no se puede reprogramar. Si cancelás, no se devuelve el dinero.`
             : 'El turno ya comenzó o pasó: no se puede reprogramar.'}

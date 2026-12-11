@@ -47,7 +47,7 @@ export function ModalConfirmacion({
         </>
       }
     >
-      <div className="space-y-3 text-sm">{children}</div>
+      <div className="space-y-3 text-md">{children}</div>
       <ErrorAlert error={error} />
     </Modal>
   );

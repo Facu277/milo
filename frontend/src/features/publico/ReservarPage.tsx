@@ -1,5 +1,5 @@
-import { CalendarCheck, Clock, LogIn, MapPin, Phone } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { ArrowLeft, CalendarCheck, Check, Clock, LogIn, MapPin, Phone } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useReservar } from '../../api/cliente';
 import { aApiError, CODIGO_LIMITE_PENDIENTES } from '../../api/errors';
@@ -10,9 +10,11 @@ import { Button } from '../../components/ui/Button';
 import { clasesBoton } from '../../components/ui/clases';
 import { Card } from '../../components/ui/Card';
 import { Cargando, ErrorAlert, Vacio } from '../../components/ui/Estados';
+import { PASOS_RESERVA } from '../../components/ui/pasos';
+import { Stepper } from '../../components/ui/Stepper';
 import { formatARS, formatFechaLarga, formatHora, hoyArgentina, capitalizar } from '../../lib/format';
 import { useNavegacionRoving } from '../../lib/useNavegacionRoving';
-import { SelectorHorario } from './SelectorHorario';
+import { NumeroPaso, SelectorHorario } from './SelectorHorario';
 import { CUALQUIERA, claveSlot } from './slots';
 
 /**
@@ -41,6 +43,9 @@ export function ReservarPage() {
   const resumenRef = useRef<HTMLDivElement>(null);
   const avisoRef = useRef<HTMLDivElement>(null);
   const hayAviso = Boolean(aviso) && !negocio.isPending;
+  // Solo para el indicador de pasos: "Cualquiera disponible" viene marcado por defecto, así que
+  // el paso Prestador se da por hecho cuando se toca prestador, día u horario.
+  const [prestadorElegido, setPrestadorElegido] = useState(() => params.has('empleado') || params.has('hora'));
   // Checkout vencido: el foco va al aviso para que el lector lo lea y el teclado arranque ahí.
   useEffect(() => {
     if (hayAviso) avisoRef.current?.focus();
@@ -54,7 +59,10 @@ export function ReservarPage() {
   };
 
   const listaServicios = servicios.data ?? [];
-  const elegirServicio = (id: string) => actualizar({ servicio: id, empleado: null, hora: null, fecha: fecha || hoyArgentina() });
+  const elegirServicio = (id: string) => {
+    setPrestadorElegido(false);
+    actualizar({ servicio: id, empleado: null, hora: null, fecha: fecha || hoyArgentina() });
+  };
   const rovingServicio = useNavegacionRoving({
     opciones: listaServicios,
     seleccionado: listaServicios.findIndex((s) => s.id === servicioId),
@@ -82,6 +90,7 @@ export function ReservarPage() {
   const n = negocio.data;
   const errorReserva = reservar.error ? aApiError(reservar.error) : null;
   const puedeReservar = usuario?.rol === 'CLIENTE';
+  const paso = !servicioId ? 1 : !prestadorElegido && !hora ? 2 : 3;
 
   const confirmar = () => {
     if (!servicioId || !fecha || !hora || !negocioId) return;
@@ -94,42 +103,54 @@ export function ReservarPage() {
   return (
     <div className="space-y-6">
       {aviso && (
-        <div ref={avisoRef} tabIndex={-1} className="rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary-strong">
+        <div ref={avisoRef} tabIndex={-1} className="rounded-control focus:outline-none focus-visible:ring-4 focus-visible:ring-secondary-strong">
           <Alert tipo="advertencia" titulo="Se venció el tiempo para pagar">
             {aviso}
           </Alert>
         </div>
       )}
-      <Card>
-        <h1 className="text-2xl font-bold">{n.nombre}</h1>
-        <p className="text-sm text-primary/70">{n.rubro}</p>
-        {n.descripcion && <p className="mt-2 text-sm">{n.descripcion}</p>}
-        <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm">
-          <p className="flex items-center gap-1.5">
-            <MapPin className="size-4 text-secondary-strong" aria-hidden />
+
+      <header className="space-y-3">
+        <Link to="/" className="inline-flex min-h-11 items-center gap-2 rounded-control text-md font-semibold text-secondary-strong hover:underline">
+          <ArrowLeft className="size-5" aria-hidden /> Ver otros negocios
+        </Link>
+        <div>
+          <p className="text-sm font-semibold text-accent-strong">{n.rubro}</p>
+          <h1 className="text-3xl font-bold tracking-tight md:text-4xl">{n.nombre}</h1>
+          <p className="mt-2 max-w-[70ch] text-md text-primary/75">Seguí los pasos: elegí el servicio, quién te atiende y el horario. Al final pagás online para confirmar.</p>
+          {n.descripcion && <p className="mt-2 max-w-[70ch] text-md">{n.descripcion}</p>}
+        </div>
+        <div className="flex flex-wrap gap-x-6 gap-y-2 text-md">
+          <p className="flex items-start gap-2">
+            <MapPin className="mt-1 size-5 shrink-0 text-secondary-strong" aria-hidden />
             <span>
               <strong>Atención presencial en el local:</strong> {n.direccionLocal}
             </span>
           </p>
           {n.telefono && (
-            <p className="flex items-center gap-1.5">
-              <Phone className="size-4 text-secondary-strong" aria-hidden />
+            <p className="flex items-center gap-2">
+              <Phone className="size-5 text-secondary-strong" aria-hidden />
               {n.telefono}
             </p>
           )}
         </div>
-      </Card>
+      </header>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
-        <div className="space-y-6">
+      <Stepper pasos={PASOS_RESERVA} actual={paso} />
+
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="min-w-0 space-y-6">
           <Card>
-            <h2 className="mb-3 text-lg font-semibold">1. Elegí el servicio</h2>
+            <h2 className="mb-1 flex items-center gap-3 text-2xl font-bold">
+              <NumeroPaso n={1} hecho={Boolean(servicioId)} /> Elegí el servicio
+            </h2>
+            <p className="mb-4 text-md text-primary/75">Tocá una opción. Ves el precio y cuánto dura.</p>
             {servicios.isPending ? (
               <Cargando />
             ) : servicios.error ? (
               <ErrorAlert error={servicios.error} reintentar={() => void servicios.refetch()} />
             ) : servicios.data.length === 0 ? (
-              <Vacio titulo="Este negocio todavía no publicó servicios." />
+              <Vacio titulo="Este negocio todavía no publicó servicios.">Probá con otro negocio del portal.</Vacio>
             ) : (
               <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Servicio">
                 {servicios.data.map((s, i) => {
@@ -142,17 +163,26 @@ export function ReservarPage() {
                       aria-checked={activo}
                       {...rovingServicio.propsOpcion(i)}
                       onClick={() => elegirServicio(s.id)}
-                      className={`rounded-lg border p-3 text-left ${activo ? 'border-primary ring-2 ring-primary' : 'border-primary/20 hover:border-primary/50'}`}
+                      className={`relative min-h-24 rounded-control border-2 p-4 text-left transition duration-200 ${
+                        activo ? 'border-accent-strong bg-accent-suave shadow-card' : 'border-borde bg-white hover:border-accent hover:shadow-card'
+                      }`}
                     >
-                      <span className="flex items-start justify-between gap-2">
-                        <span className="font-semibold">{s.nombre}</span>
-                        <span className="shrink-0 font-bold">{formatARS(s.montoArs)}</span>
+                      <span className="flex items-start justify-between gap-3">
+                        <span className="text-lg font-bold leading-snug">{s.nombre}</span>
+                        <span className="shrink-0 text-lg font-bold">{formatARS(s.montoArs)}</span>
                       </span>
-                      {s.especializacion && <span className="block text-xs text-primary/70">{s.especializacion}</span>}
-                      {s.descripcion && <span className="mt-1 block text-sm text-primary/80">{s.descripcion}</span>}
-                      <span className="mt-2 flex items-center gap-1 text-xs text-primary/70">
-                        <Clock className="size-3.5" aria-hidden />
-                        {s.duracionMinutos ? `${s.duracionMinutos} min` : 'Duración según el prestador'}
+                      {s.especializacion && <span className="block text-sm text-primary/75">{s.especializacion}</span>}
+                      {s.descripcion && <span className="mt-1 block text-sm text-primary/75">{s.descripcion}</span>}
+                      <span className="mt-3 flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-sm font-medium text-primary/75">
+                          <Clock className="size-4" aria-hidden />
+                          {s.duracionMinutos ? `${s.duracionMinutos} min` : 'Duración según el prestador'}
+                        </span>
+                        {activo && (
+                          <span className="flex size-7 items-center justify-center rounded-full bg-accent text-primary" aria-hidden>
+                            <Check className="size-4" strokeWidth={3} />
+                          </span>
+                        )}
                       </span>
                     </button>
                   );
@@ -170,53 +200,52 @@ export function ReservarPage() {
                 eleccionPorTeclado.current = false;
               }}
             >
-              <h2 className="mb-3 text-lg font-semibold">2. Prestador, día y horario</h2>
+              <h2 className="mb-1 text-2xl font-bold">Prestador, día y horario</h2>
+              <p className="mb-5 text-md text-primary/75">Elegí quién te atiende (o dejá “Cualquiera disponible”), después el día y un horario libre.</p>
               <SelectorHorario
                 negocioId={negocioId}
                 servicioId={servicioId}
                 empleadoId={empleadoId}
                 fecha={fecha}
                 seleccion={hora ? claveSlot(empleadoId || null, hora) : null}
-                onEmpleado={(id) => actualizar({ empleado: id || null, hora: null })}
-                onFecha={(f) => actualizar({ fecha: f, hora: null })}
-                onSlot={(s) => actualizar({ hora: s.horaInicio })}
+                pasoInicial={2}
+                onEmpleado={(id) => {
+                  setPrestadorElegido(true);
+                  actualizar({ empleado: id || null, hora: null });
+                }}
+                onFecha={(f) => {
+                  setPrestadorElegido(true);
+                  actualizar({ fecha: f, hora: null });
+                }}
+                onSlot={(s) => {
+                  setPrestadorElegido(true);
+                  actualizar({ hora: s.horaInicio });
+                }}
               />
             </Card>
           )}
         </div>
 
-        <aside ref={resumenRef} aria-labelledby="titulo-resumen">
-          <Card className="lg:sticky lg:top-4">
-            <h2 id="titulo-resumen" className="text-lg font-semibold">
+        <aside ref={resumenRef} aria-labelledby="titulo-resumen" className="min-w-0">
+          <Card className="border-t-4 border-t-accent lg:sticky lg:top-[calc(var(--spacing-header)+1.5rem)]">
+            <h2 id="titulo-resumen" className="text-2xl font-bold">
               Tu reserva
             </h2>
-            <dl className="mt-3 space-y-2 text-sm">
-              <div>
-                <dt className="text-primary/70">Servicio</dt>
-                <dd className="font-medium">{servicio?.nombre ?? '—'}</dd>
-              </div>
-              <div>
-                <dt className="text-primary/70">Prestador</dt>
-                <dd className="font-medium">{empleadoId ? (prestador?.nombreCompleto ?? '—') : 'Cualquiera disponible'}</dd>
-              </div>
-              <div>
-                <dt className="text-primary/70">Día y hora</dt>
-                <dd className="font-medium">{fecha && hora ? `${capitalizar(formatFechaLarga(fecha))} · ${formatHora(hora)} hs` : '—'}</dd>
-              </div>
-              <div>
-                <dt className="text-primary/70">Lugar</dt>
-                <dd className="font-medium">{n.direccionLocal}</dd>
-              </div>
-              <div className="border-t border-primary/10 pt-2">
-                <dt className="text-primary/70">Total a pagar</dt>
-                <dd className="text-xl font-bold">{servicio ? formatARS(servicio.montoArs) : '—'}</dd>
+            <dl className="mt-4 space-y-3 text-md">
+              <FilaResumen etiqueta="Servicio" valor={servicio?.nombre} />
+              <FilaResumen etiqueta="Prestador" valor={empleadoId ? prestador?.nombreCompleto : 'Cualquiera disponible'} />
+              <FilaResumen etiqueta="Día y hora" valor={fecha && hora ? `${capitalizar(formatFechaLarga(fecha))} · ${formatHora(hora)} hs` : undefined} />
+              <FilaResumen etiqueta="Lugar" valor={n.direccionLocal} />
+              <div className="border-t border-borde pt-3">
+                <dt className="text-sm font-semibold text-primary/75">Total a pagar</dt>
+                <dd className="text-3xl font-bold tracking-tight">{servicio ? formatARS(servicio.montoArs) : '—'}</dd>
               </div>
             </dl>
-            <p className="mt-3 text-xs text-primary/70">
+            <p className="mt-4 rounded-control bg-warning-suave p-3 text-sm text-primary">
               Al continuar, el horario queda reservado por <strong>15 minutos</strong> mientras pagás. Podés reprogramar sin costo hasta 48 hs antes; si cancelás, no se devuelve el dinero.
             </p>
             {errorReserva && (
-              <div className="mt-3 space-y-2">
+              <div className="mt-4 space-y-3">
                 <ErrorAlert error={errorReserva} titulo="No pudimos reservar" />
                 {errorReserva.codigo === CODIGO_LIMITE_PENDIENTES && (
                   <Link to="/mis-turnos" className={`${clasesBoton('secundario', 'sm')} w-full`}>
@@ -225,16 +254,19 @@ export function ReservarPage() {
                 )}
               </div>
             )}
-            <div className="mt-4">
+            <div className="mt-5">
               {!usuario ? (
-                <Link to="/login" state={{ desde: `${location.pathname}${location.search}` }} className={`${clasesBoton('primario')} w-full`}>
-                  <LogIn className="size-4" aria-hidden />
+                <Link to="/login" state={{ desde: `${location.pathname}${location.search}` }} className={`${clasesBoton('primario', 'lg')} w-full`}>
+                  <LogIn className="size-5" aria-hidden />
                   Ingresá para reservar
                 </Link>
               ) : puedeReservar ? (
-                <Button variante="acento" tamanio="lg" className="w-full" disabled={!servicioId || !fecha || !hora} cargando={reservar.isPending} onClick={confirmar} icono={<CalendarCheck className="size-5" aria-hidden />}>
-                  Reservar y pagar
-                </Button>
+                <>
+                  <Button variante="acento" tamanio="lg" className="w-full" disabled={!servicioId || !fecha || !hora} cargando={reservar.isPending} onClick={confirmar} icono={<CalendarCheck className="size-5" aria-hidden />}>
+                    Reservar y pagar
+                  </Button>
+                  {!hora && <p className="mt-2 text-center text-sm text-primary/75">Elegí un horario para continuar.</p>}
+                </>
               ) : (
                 <Alert tipo="info">Para reservar necesitás ingresar con una cuenta de cliente.</Alert>
               )}
@@ -242,6 +274,15 @@ export function ReservarPage() {
           </Card>
         </aside>
       </div>
+    </div>
+  );
+}
+
+function FilaResumen({ etiqueta, valor }: { etiqueta: string; valor: string | null | undefined }) {
+  return (
+    <div>
+      <dt className="text-sm font-semibold text-primary/75">{etiqueta}</dt>
+      <dd className={valor ? 'font-semibold' : 'text-primary/75'}>{valor ?? 'Sin elegir'}</dd>
     </div>
   );
 }

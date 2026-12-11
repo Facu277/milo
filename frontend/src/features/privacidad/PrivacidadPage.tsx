@@ -22,7 +22,7 @@ export function PrivacidadPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <PageHeader titulo="Mis datos y privacidad" descripcion="Ejercé tus derechos de acceso, rectificación y supresión (Ley N.º 25.326)." />
+      <PageHeader titulo="Mis datos y privacidad" descripcion="Acá ves todo lo que guardamos sobre vos. Podés descargarlo, corregirlo o pedir que lo borremos (Ley N.º 25.326)." />
       {exportacion.isPending ? (
         <Cargando texto="Cargando tus datos…" />
       ) : exportacion.error || !exportacion.data ? (
@@ -57,16 +57,16 @@ function SeccionAcceso({ datos }: { datos: ExportacionDatos }) {
     <Card>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="flex items-center gap-2 text-lg font-semibold">
-            <ShieldCheck className="size-5 text-accent-strong" aria-hidden /> Acceso a tus datos
+          <h2 className="flex items-center gap-3 text-2xl font-bold">
+            <span aria-hidden className="flex size-10 items-center justify-center rounded-full bg-accent/15"><ShieldCheck className="size-5 text-accent-strong" /></span> Acceso a tus datos
           </h2>
-          <p className="text-sm text-primary/70">Todo lo que Milo y los negocios guardan sobre vos. Generado el {formatFechaHora(datos.generadoEn)}.</p>
+          <p className="mt-1 text-md text-primary/75">Todo lo que Milo y los negocios guardan sobre vos. Generado el {formatFechaHora(datos.generadoEn)}.</p>
         </div>
         <Button variante="primario" onClick={() => descargarJson(datos)} icono={<Download className="size-4" aria-hidden />}>
           Exportar (JSON)
         </Button>
       </div>
-      <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+      <dl className="mt-5 grid gap-4 text-md sm:grid-cols-2">
         <Dato etiqueta="Nombre completo" valor={t.nombreCompleto} />
         <Dato etiqueta="Email" valor={t.email} />
         <Dato etiqueta="Teléfono" valor={t.telefono} />
@@ -76,15 +76,15 @@ function SeccionAcceso({ datos }: { datos: ExportacionDatos }) {
         <Dato etiqueta="Turnos registrados" valor={String(datos.turnos.length)} />
         <Dato etiqueta="Emails recibidos" valor={String(datos.notificaciones.length)} />
       </dl>
-      <h3 className="mt-5 font-semibold">Negocios que tienen tus datos y sus notas internas</h3>
+      <h3 className="mt-6 text-lg font-bold">Negocios que tienen tus datos y sus notas internas</h3>
       {datos.negociosVinculados.length === 0 ? (
-        <p className="mt-1 text-sm text-primary/70">Ningún negocio te tiene en su cartera todavía (el vínculo nace con tu primer turno confirmado).</p>
+        <p className="mt-1 text-md text-primary/75">Ningún negocio te tiene en su cartera todavía (el vínculo nace con tu primer turno confirmado).</p>
       ) : (
-        <ul className="mt-2 divide-y divide-primary/10 rounded-lg border border-primary/10">
+        <ul className="mt-3 divide-y divide-primary/10 rounded-control border border-borde">
           {datos.negociosVinculados.map((v) => (
-            <li key={v.negocioId} className="p-3 text-sm">
-              <p className="font-medium">{v.negocioNombre}</p>
-              <p className="text-xs text-primary/70">Primer turno: {formatFechaHora(v.primerTurnoAt)}</p>
+            <li key={v.negocioId} className="p-4 text-md">
+              <p className="font-semibold">{v.negocioNombre}</p>
+              <p className="text-sm text-primary/75">Primer turno: {formatFechaHora(v.primerTurnoAt)}</p>
               <p className="mt-1">
                 <span className="text-primary/70">Notas internas: </span>
                 {v.notasInternas ? <span className="whitespace-pre-wrap">{v.notasInternas}</span> : <em className="text-primary/70">sin notas</em>}
@@ -94,8 +94,8 @@ function SeccionAcceso({ datos }: { datos: ExportacionDatos }) {
         </ul>
       )}
       {datos.aclaraciones.length > 0 && (
-        <details className="mt-4 text-sm">
-          <summary className="cursor-pointer font-medium text-secondary-strong">Aclaraciones sobre la exportación</summary>
+        <details className="mt-5 text-md">
+          <summary className="min-h-11 cursor-pointer py-2 font-semibold text-secondary-strong">Aclaraciones sobre la exportación</summary>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-primary/80">
             {datos.aclaraciones.map((a) => (
               <li key={a}>{a}</li>
@@ -110,8 +110,8 @@ function SeccionAcceso({ datos }: { datos: ExportacionDatos }) {
 function Dato({ etiqueta, valor }: { etiqueta: string; valor: string }) {
   return (
     <div>
-      <dt className="text-primary/70">{etiqueta}</dt>
-      <dd className="font-medium break-words">{valor}</dd>
+      <dt className="text-sm font-semibold text-primary/75">{etiqueta}</dt>
+      <dd className="font-semibold break-words">{valor}</dd>
     </div>
   );
 }
@@ -162,10 +162,11 @@ function SeccionRectificar({ titular }: { titular: DatosPersonales }) {
 
   return (
     <Card>
-      <h2 className="flex items-center gap-2 text-lg font-semibold">
-        <PencilLine className="size-5" aria-hidden /> Rectificar mis datos
+      <h2 className="flex items-center gap-3 text-2xl font-bold">
+        <span aria-hidden className="flex size-10 items-center justify-center rounded-full bg-secondary/15"><PencilLine className="size-5 text-secondary-strong" /></span> Rectificar mis datos
       </h2>
-      <form onSubmit={onSubmit} className="mt-4 grid gap-4 sm:grid-cols-2" noValidate>
+      <p className="mt-1 text-md text-primary/75">Cambiá lo que necesites y tocá “Guardar cambios”.</p>
+      <form onSubmit={onSubmit} className="mt-5 grid gap-5 sm:grid-cols-2" noValidate>
         <Input etiqueta="Nombre completo" value={form.nombreCompleto} onChange={set('nombreCompleto')} error={error?.errorDe('nombreCompleto')} maxLength={150} />
         <Input etiqueta="Teléfono" type="tel" value={form.telefono} onChange={set('telefono')} error={error?.errorDe('telefono')} />
         <Input etiqueta="Email" type="email" value={form.email} onChange={set('email')} error={error?.errorDe('email')} ayuda="Es tu usuario para ingresar." />
@@ -188,7 +189,7 @@ function SeccionRectificar({ titular }: { titular: DatosPersonales }) {
           {sinCambios && <Alert tipo="info">No modificaste ningún dato.</Alert>}
           {resultado && <Alert tipo="exito">{resultado}</Alert>}
           {error && !errorPassword && <ErrorAlert error={error} />}
-          <Button type="submit" cargando={rectificar.isPending}>
+          <Button type="submit" variante="primario" cargando={rectificar.isPending} textoCargando="Guardando…">
             Guardar cambios
           </Button>
         </div>
@@ -228,15 +229,15 @@ function SeccionSuprimir() {
 
   return (
     <Card className="border-danger/40">
-      <h2 className="flex items-center gap-2 text-lg font-semibold text-danger-strong">
-        <Trash2 className="size-5" aria-hidden /> Suprimir mis datos
+      <h2 className="flex items-center gap-3 text-2xl font-bold text-danger-strong">
+        <span aria-hidden className="flex size-10 items-center justify-center rounded-full bg-danger/10"><Trash2 className="size-5" /></span> Suprimir mis datos
       </h2>
-      <p className="mt-1 text-sm">
+      <p className="mt-2 text-md">
         Anonimizamos tu cuenta de forma <strong>irreversible</strong>: se borran tu nombre, email, teléfono, DNI y las notas internas de los negocios. Solo se conservan los registros contables
         disociados de los turnos abonados. No vas a poder volver a ingresar con esta cuenta.
       </p>
-      <p className="mt-1 text-sm text-primary/70">Si tenés turnos confirmados o en curso que aún no terminaron, primero cancelalos, reprogramalos o esperá a que finalicen.</p>
-      <Button variante="peligro-borde" className="mt-3" onClick={() => setAbierto(true)} icono={<Trash2 className="size-4" aria-hidden />}>
+      <p className="mt-2 text-md text-primary/75">Si tenés turnos confirmados o en curso que aún no terminaron, primero cancelalos, reprogramalos o esperá a que finalicen.</p>
+      <Button variante="peligro-borde" className="mt-4" onClick={() => setAbierto(true)} icono={<Trash2 className="size-4" aria-hidden />}>
         Solicitar supresión
       </Button>
       <Modal

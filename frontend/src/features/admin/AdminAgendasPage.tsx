@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react';
+import { CalendarRange, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useAdminAgendas, useAdminEmpleados, useEliminarFranjaAdmin, useGuardarFranjaAdmin, useNegocioConfig } from '../../api/admin';
 import type { AgendaFranja } from '../../api/types';
@@ -36,9 +36,9 @@ export function AdminAgendasPage() {
     <div>
       <PageHeader
         titulo="Agendas del equipo"
-        descripcion="Días, franjas horarias e intervalos de cada prestador. Con ellos se calculan los horarios libres del portal."
+        descripcion="Acá definís cuándo atiende cada prestador. Elegí un prestador y tocá “Nueva franja”: con estas franjas se calculan los horarios libres del portal."
         acciones={
-          <div className="flex items-end gap-2">
+          <div className="flex w-full flex-wrap items-end gap-3 sm:w-auto">
             <Select etiqueta="Prestador" value={empleadoId} onChange={(e) => setEmpleadoId(e.target.value)}>
               <option value="">Todos</option>
               {empleados.data?.map((e) => (
@@ -52,14 +52,14 @@ export function AdminAgendasPage() {
               disabled={!empleadoId}
               title={empleadoId ? undefined : 'Elegí un prestador para agregarle una franja'}
               onClick={() => setEditando({ franja: null, empleadoId })}
-              icono={<Plus className="size-4" aria-hidden />}
+              icono={<Plus className="size-5" aria-hidden />}
             >
               Nueva franja
             </Button>
           </div>
         }
       />
-      <EstadoConsulta consulta={agendas} vacio={<Vacio titulo="No hay franjas cargadas.">{empleadoId ? 'Agregá la primera con “Nueva franja”.' : 'Elegí un prestador para agregarle franjas.'}</Vacio>}>
+      <EstadoConsulta consulta={agendas} vacio={<Vacio titulo="No hay franjas cargadas." icono={CalendarRange}>{empleadoId ? 'Agregá la primera con “Nueva franja”.' : 'Elegí un prestador para agregarle franjas.'}</Vacio>}>
         {(franjas) => (
           <AgendaFranjasLista
             franjas={franjas}

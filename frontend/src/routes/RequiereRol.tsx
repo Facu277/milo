@@ -21,11 +21,13 @@ export function RequiereRol({ roles, children }: { roles: Rol[]; children?: Reac
 
 function SinPermiso({ inicio }: { inicio: string }) {
   return (
-    <Card className="mx-auto max-w-md text-center">
-      <ShieldAlert className="mx-auto size-10 text-danger-strong" aria-hidden />
-      <h1 className="mt-2 text-xl font-bold">No tenés permisos para ver esta sección</h1>
-      <p className="mt-1 text-sm text-primary/70">Tu rol no tiene acceso a esta pantalla.</p>
-      <Link to={inicio} className={`${clasesBoton('primario')} mt-4`}>
+    <Card className="mx-auto flex max-w-lg flex-col items-center text-center">
+      <span aria-hidden className="flex size-20 items-center justify-center rounded-full bg-danger/10">
+        <ShieldAlert className="size-10 text-danger-strong" />
+      </span>
+      <h1 className="mt-4 text-3xl font-bold tracking-tight">No tenés permisos para ver esta sección</h1>
+      <p className="mt-2 text-md text-primary/75">Tu rol no tiene acceso a esta pantalla. Volvé a tu panel para seguir.</p>
+      <Link to={inicio} className={`${clasesBoton('acento')} mt-6`}>
         Ir a mi panel
       </Link>
     </Card>

@@ -59,7 +59,7 @@ export function CambioEstadoNegocio({ negocioId, nombre, estado }: { negocioId: 
           </>
         }
       >
-        <p className="text-sm">
+        <p className="text-md">
           {deshabilitar
             ? 'El negocio dejará de aparecer en el portal público, no podrá recibir nuevas reservas y su equipo perderá el acceso operativo hasta que lo reactives.'
             : 'El negocio volverá a estar visible en el portal y operativo.'}

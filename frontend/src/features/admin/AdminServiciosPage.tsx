@@ -6,7 +6,7 @@ import type { Servicio } from '../../api/types';
 import { Alert } from '../../components/ui/Alert';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
-import { Card, PageHeader } from '../../components/ui/Card';
+import { PageHeader } from '../../components/ui/Card';
 import { ErrorAlert, EstadoConsulta, Vacio } from '../../components/ui/Estados';
 import { Input, Textarea } from '../../components/ui/Field';
 import { Modal } from '../../components/ui/Modal';
@@ -33,39 +33,43 @@ export function AdminServiciosPage() {
     <div>
       <PageHeader
         titulo="Servicios"
-        descripcion={duracionFija ? 'La duración de cada servicio la definís vos.' : 'Duración flexible: la define cada empleado en su agenda.'}
+        descripcion={
+          duracionFija
+            ? 'Acá cargás lo que ofrece tu negocio. La duración de cada servicio la definís vos. Tocá “Nuevo servicio” para sumar uno.'
+            : 'Acá cargás lo que ofrece tu negocio. Duración flexible: la define cada empleado en su agenda. Tocá “Nuevo servicio” para sumar uno.'
+        }
         acciones={
-          <Button variante="acento" onClick={() => setEditando('nuevo')} icono={<Plus className="size-4" aria-hidden />}>
+          <Button variante="acento" onClick={() => setEditando('nuevo')} icono={<Plus className="size-5" aria-hidden />}>
             Nuevo servicio
           </Button>
         }
       />
       <ErrorAlert error={(aDesactivar ? null : cambiarActivo.error) ?? baja.error} className="mb-4" />
-      <EstadoConsulta consulta={servicios} vacio={<Vacio titulo="Todavía no cargaste servicios." />}>
+      <EstadoConsulta consulta={servicios} vacio={<Vacio titulo="Todavía no cargaste servicios.">Tocá “Nuevo servicio” para publicar el primero en el portal.</Vacio>}>
         {(lista) => (
-          <Card className="overflow-x-auto p-0">
-            <table className="w-full min-w-[40rem] text-sm">
-              <thead className="bg-primary/5 text-left text-xs uppercase text-primary/70">
-                <tr>
-                  <th scope="col" className="px-4 py-2">Servicio</th>
-                  <th scope="col" className="text-right">Monto</th>
-                  <th scope="col" className="text-right">Duración</th>
-                  <th scope="col">Estado</th>
-                  <th scope="col" className="px-4 text-right">Acciones</th>
+          <div className="md:overflow-x-auto md:rounded-card md:border md:border-borde md:bg-white md:shadow-card">
+            <table role="table" className="tabla-apilada w-full text-md md:min-w-[44rem]">
+              <thead role="rowgroup" className="bg-base text-left text-sm font-semibold text-primary/75">
+                <tr role="row">
+                  <th role="columnheader" scope="col" className="px-5 py-3">Servicio</th>
+                  <th role="columnheader" scope="col" className="px-3 py-3 text-right">Monto</th>
+                  <th role="columnheader" scope="col" className="px-3 py-3 text-right">Duración</th>
+                  <th role="columnheader" scope="col" className="px-3 py-3">Estado</th>
+                  <th role="columnheader" scope="col" className="px-5 py-3 text-right">Acciones</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-primary/10">
+              <tbody role="rowgroup" className="divide-y divide-primary/10">
                 {lista.map((s) => (
-                  <tr key={s.id}>
-                    <td className="px-4 py-3">
-                      <p className="font-medium">{s.nombre}</p>
-                      <p className="text-xs text-primary/70">{s.especializacion ?? '—'}</p>
+                  <tr role="row" key={s.id}>
+                    <td role="cell" className="px-5 py-4">
+                      <p className="text-lg font-bold md:text-md">{s.nombre}</p>
+                      <p className="text-sm text-primary/75">{s.especializacion ?? '—'}</p>
                     </td>
-                    <td className="text-right font-semibold tabular-nums">{formatARS(s.montoArs)}</td>
-                    <td className="text-right">{s.duracionMinutos ? `${s.duracionMinutos} min` : 'Flexible'}</td>
-                    <td>{s.activo ? <Badge tono="acento">Activo</Badge> : <Badge tono="peligro">Inactivo</Badge>}</td>
-                    <td className="px-4 py-3">
-                      <div className="flex justify-end gap-1">
+                    <td role="cell" data-etiqueta="Monto" className="px-3 py-4 text-right font-semibold tabular-nums">{formatARS(s.montoArs)}</td>
+                    <td role="cell" data-etiqueta="Duración" className="px-3 py-4 text-right">{s.duracionMinutos ? `${s.duracionMinutos} min` : 'Flexible'}</td>
+                    <td role="cell" data-etiqueta="Estado" className="px-3 py-4">{s.activo ? <Badge tono="acento">Activo</Badge> : <Badge tono="peligro">Inactivo</Badge>}</td>
+                    <td role="cell" className="px-5 py-4">
+                      <div className="flex flex-wrap justify-end gap-2">
                         <Button variante="secundario" tamanio="sm" onClick={() => setEditando(s)} icono={<Pencil className="size-4" aria-hidden />}>
                           Editar
                         </Button>
@@ -90,7 +94,7 @@ export function AdminServiciosPage() {
                 ))}
               </tbody>
             </table>
-          </Card>
+          </div>
         )}
       </EstadoConsulta>
       <ModalConfirmacion
@@ -123,7 +127,7 @@ export function AdminServiciosPage() {
           </>
         }
       >
-        <p className="text-sm">
+        <p className="text-md">
           “{aDarDeBaja?.nombre}” deja de ofrecerse en el portal. Es una baja lógica: el historial de turnos se conserva y podés reactivarlo más adelante.
         </p>
       </Modal>
@@ -182,7 +186,7 @@ function ServicioModal({ servicio, duracionFija, onCerrar }: { servicio: Servici
           <Button variante="secundario" onClick={onCerrar}>
             Cancelar
           </Button>
-          <Button cargando={guardar.isPending} onClick={() => submit()}>
+          <Button variante="acento" cargando={guardar.isPending} onClick={() => submit()}>
             Guardar
           </Button>
         </>

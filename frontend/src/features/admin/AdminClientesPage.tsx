@@ -1,4 +1,4 @@
-import { Save, UserRound } from 'lucide-react';
+import { Contact, Save, UserRound } from 'lucide-react';
 import { useState } from 'react';
 import { useCartera, useClienteCartera, useGuardarNotas } from '../../api/admin';
 import type { ClienteCarteraDetalle } from '../../api/types';
@@ -19,40 +19,40 @@ export function AdminClientesPage() {
 
   return (
     <div>
-      <PageHeader titulo="Cartera de clientes" descripcion="Clientes que confirmaron al menos un turno en tu negocio. Sus datos son solo para gestionar sus reservas." />
-      <EstadoConsulta consulta={cartera} vacio={<Vacio titulo="Todavía no tenés clientes en tu cartera.">Se suman cuando confirman su primer turno.</Vacio>}>
+      <PageHeader titulo="Cartera de clientes" descripcion="Acá están los clientes que confirmaron al menos un turno en tu negocio. Tocá uno para ver su historial y tus notas; sus datos son solo para gestionar reservas." />
+      <EstadoConsulta consulta={cartera} vacio={<Vacio titulo="Todavía no tenés clientes en tu cartera." icono={Contact}>Se suman cuando confirman su primer turno.</Vacio>}>
         {(lista) => {
           const q = busqueda.trim().toLowerCase();
           const filtrados = q ? lista.filter((c) => `${c.nombreCompleto} ${c.email ?? ''} ${c.telefono ?? ''}`.toLowerCase().includes(q)) : lista;
           return (
-            <div className="grid gap-4 lg:grid-cols-[22rem_1fr]">
+            <div className="grid gap-5 lg:grid-cols-[24rem_minmax(0,1fr)]">
               <Card className="space-y-3">
                 <Input etiqueta="Buscar" type="search" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Nombre, email o teléfono" />
-                <ul className="max-h-[32rem] divide-y divide-primary/10 overflow-y-auto">
+                <ul aria-label="Clientes" className="-mx-2 max-h-[32rem] divide-y divide-primary/10 overflow-y-auto">
                   {filtrados.map((c) => (
                     <li key={c.clienteId}>
                       <button
                         type="button"
                         onClick={() => setSeleccion(c.clienteId)}
                         aria-current={seleccion === c.clienteId ? 'true' : undefined}
-                        className={`w-full px-2 py-2 text-left text-sm ${seleccion === c.clienteId ? 'bg-secondary/10' : 'hover:bg-primary/5'}`}
+                        className={`w-full rounded-control px-3 py-3 text-left text-md transition-colors ${seleccion === c.clienteId ? 'bg-secondary/10' : 'hover:bg-primary/5'}`}
                       >
                         <span className="flex items-center justify-between gap-2">
-                          <span className="font-medium">{c.nombreCompleto}</span>
+                          <span className="font-semibold">{c.nombreCompleto}</span>
                           {c.anonimizado && <Badge>Anonimizado</Badge>}
                         </span>
-                        <span className="block text-xs text-primary/70">
+                        <span className="block text-sm text-primary/75">
                           {c.totalTurnos} turnos · último {c.ultimoTurno ? formatFechaCorta(c.ultimoTurno) : '—'}
                         </span>
                       </button>
                     </li>
                   ))}
-                  {filtrados.length === 0 && <li className="py-3 text-sm text-primary/70">Sin resultados.</li>}
+                  {filtrados.length === 0 && <li className="px-3 py-3 text-md text-primary/75">No encontramos clientes con esa búsqueda.</li>}
                 </ul>
               </Card>
               <div>
                 {!seleccion ? (
-                  <Vacio titulo="Elegí un cliente para ver su historial y notas." />
+                  <Vacio titulo="Elegí un cliente para ver su historial y notas." icono={UserRound}>Tocá un nombre de la lista.</Vacio>
                 ) : (
                   <EstadoConsulta consulta={detalle}>{(d) => <DetalleCliente key={d.cliente.clienteId} detalle={d} />}</EstadoConsulta>
                 )}
@@ -75,26 +75,26 @@ function DetalleCliente({ detalle }: { detalle: ClienteCarteraDetalle }) {
     <div className="space-y-4">
       <Card>
         <div className="flex items-start gap-3">
-          <span className="rounded-lg bg-primary/5 p-2">
+          <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-linear-to-br from-accent/25 to-secondary/20">
             <UserRound className="size-6" aria-hidden />
           </span>
-          <div className="text-sm">
-            <p className="text-lg font-semibold">{cliente.nombreCompleto}</p>
+          <div className="min-w-0 text-md">
+            <p className="text-2xl font-bold">{cliente.nombreCompleto}</p>
             {cliente.anonimizado ? (
-              <p className="text-primary/70">El cliente ejerció su derecho de supresión: sus datos de contacto y notas ya no están disponibles.</p>
+              <p className="text-primary/75">El cliente ejerció su derecho de supresión: sus datos de contacto y notas ya no están disponibles.</p>
             ) : (
-              <p className="text-primary/80">
+              <p className="break-words text-primary/80">
                 {cliente.email} · {cliente.telefono}
               </p>
             )}
-            <p className="text-xs text-primary/70">
+            <p className="text-sm text-primary/75">
               Cliente desde {formatFechaHora(cliente.primerTurnoAt)} · {cliente.totalTurnos} turnos
             </p>
           </div>
         </div>
       </Card>
       {!cliente.anonimizado && (
-        <Card className="space-y-3">
+        <Card className="space-y-4">
           <Textarea
             etiqueta="Notas internas"
             rows={4}
@@ -109,6 +109,7 @@ function DetalleCliente({ detalle }: { detalle: ClienteCarteraDetalle }) {
           {guardado && <Alert tipo="exito">Notas guardadas.</Alert>}
           <ErrorAlert error={guardar.error} />
           <Button
+            variante="primario"
             cargando={guardar.isPending}
             onClick={() => guardar.mutate({ clienteId: cliente.clienteId, notasInternas: notas.trim() || null }, { onSuccess: () => setGuardado(true) })}
             icono={<Save className="size-4" aria-hidden />}
@@ -117,49 +118,55 @@ function DetalleCliente({ detalle }: { detalle: ClienteCarteraDetalle }) {
           </Button>
         </Card>
       )}
-      <Card className="overflow-x-auto p-0">
-        <h2 className="px-4 pt-4 font-semibold">Historial en tu negocio</h2>
+      <section aria-labelledby="titulo-historial">
+        <h2 id="titulo-historial" className="mb-3 text-2xl font-bold">
+          Historial en tu negocio
+        </h2>
         {historial.length === 0 ? (
-          <p className="p-4 text-sm text-primary/70">Sin turnos.</p>
+          <p className="rounded-control border border-dashed border-borde-fuerte bg-white p-4 text-md text-primary/75">Todavía no tiene turnos en tu negocio.</p>
         ) : (
-          <table className="mt-2 w-full min-w-[40rem] text-sm">
-            <thead className="bg-primary/5 text-left text-xs uppercase text-primary/70">
-              <tr>
-                <th scope="col" className="px-4 py-2">Fecha</th>
-                <th scope="col">Servicio</th>
-                <th scope="col">Estado</th>
-                <th scope="col" className="px-4 text-right">Monto</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-primary/10">
-              {historial.map((h) => (
-                <tr key={h.turnoId} className="align-top">
-                  <td className="px-4 py-2">
-                    {formatFechaCorta(h.fecha)} {formatHora(h.horaInicio)}
-                    <p className="text-xs text-primary/70">{h.codigoReserva}</p>
-                  </td>
-                  <td className="py-2">
-                    {h.servicioNombre}
-                    <p className="text-xs text-primary/70">con {h.empleadoNombre}</p>
-                  </td>
-                  <td className="py-2">
-                    <EstadoTurnoBadge estado={h.estado} />
-                    {h.canceladoPor && (
-                      <p className="text-xs text-primary/70">
-                        Por {ETIQUETA_CANCELADO_POR[h.canceladoPor]} · {h.reembolsado ? 'reembolsado' : 'sin reembolso'}
-                      </p>
-                    )}
-                  </td>
-                  <td className="px-4 py-2 text-right tabular-nums">
-                    {formatARS(h.montoArs)}
-                    {h.metodoPago && <p className="text-xs text-primary/70">{ETIQUETA_METODO_PAGO[h.metodoPago]}</p>}
-                  </td>
+          <div className="md:overflow-x-auto md:rounded-card md:border md:border-borde md:bg-white md:shadow-card">
+            <table role="table" className="tabla-apilada w-full text-md md:min-w-[40rem]">
+              <thead role="rowgroup" className="bg-base text-left text-sm font-semibold text-primary/75">
+                <tr role="row">
+                  <th role="columnheader" scope="col" className="px-5 py-3">Fecha</th>
+                  <th role="columnheader" scope="col" className="px-3 py-3">Servicio</th>
+                  <th role="columnheader" scope="col" className="px-3 py-3">Estado</th>
+                  <th role="columnheader" scope="col" className="px-5 py-3 text-right">Monto</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody role="rowgroup" className="divide-y divide-primary/10">
+                {historial.map((h) => (
+                  <tr role="row" key={h.turnoId} className="align-top">
+                    <td role="cell" className="px-5 py-3">
+                      <span className="font-semibold">
+                        {formatFechaCorta(h.fecha)} {formatHora(h.horaInicio)}
+                      </span>
+                      <p className="text-sm text-primary/75">{h.codigoReserva}</p>
+                    </td>
+                    <td role="cell" data-etiqueta="Servicio" className="px-3 py-3">
+                      {h.servicioNombre}
+                      <p className="text-sm text-primary/75">con {h.empleadoNombre}</p>
+                    </td>
+                    <td role="cell" data-etiqueta="Estado" className="px-3 py-3">
+                      <EstadoTurnoBadge estado={h.estado} />
+                      {h.canceladoPor && (
+                        <p className="mt-1 text-sm text-primary/75">
+                          Por {ETIQUETA_CANCELADO_POR[h.canceladoPor]} · {h.reembolsado ? 'reembolsado' : 'sin reembolso'}
+                        </p>
+                      )}
+                    </td>
+                    <td role="cell" data-etiqueta="Monto" className="px-5 py-3 text-right tabular-nums">
+                      {formatARS(h.montoArs)}
+                      {h.metodoPago && <p className="text-sm text-primary/75">{ETIQUETA_METODO_PAGO[h.metodoPago]}</p>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
-      </Card>
+      </section>
     </div>
   );
 }

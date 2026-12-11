@@ -35,22 +35,24 @@ export function CuentaRegresiva({
 
   if (compacto) {
     return (
-      <span role="timer" aria-label={`Tiempo restante para pagar: ${texto}`} className="inline-flex items-center gap-1 rounded-md bg-warning px-2 py-0.5 font-mono text-sm font-bold text-primary">
-        <Timer className="size-4" aria-hidden />
+      <span role="timer" aria-label={`Tiempo restante para pagar: ${texto}`} className="inline-flex min-h-11 items-center gap-1.5 rounded-control bg-warning px-3 py-1 font-mono text-md font-bold text-primary tabular-nums">
+        <Timer className="size-5" aria-hidden />
         {texto}
       </span>
     );
   }
 
   return (
-    <div className={`flex items-center gap-4 rounded-xl bg-warning p-4 text-primary ${critico ? 'ring-4 ring-danger' : ''}`}>
-      <Timer className="size-8 shrink-0" aria-hidden />
+    <div className={`flex items-center gap-4 rounded-card bg-warning p-5 text-primary shadow-card ${critico ? 'ring-4 ring-danger' : ''}`}>
+      <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-white/40" aria-hidden>
+        <Timer className="size-8" />
+      </span>
       <div>
-        <p className="text-sm font-semibold">Tenés este horario reservado por</p>
-        <p role="timer" aria-label={`Tiempo restante para pagar: ${texto}`} className="font-mono text-4xl font-bold tabular-nums" data-testid="cuenta-regresiva">
+        <p className="text-md font-bold">Tenés este horario reservado por</p>
+        <p role="timer" aria-label={`Tiempo restante para pagar: ${texto}`} className="font-mono text-4xl font-bold sm:text-5xl tracking-tight tabular-nums" data-testid="cuenta-regresiva">
           {texto}
         </p>
-        <p className="text-xs">Si no completás el pago antes de que llegue a 00:00, el horario se libera.</p>
+        <p className="text-sm font-medium">Si no completás el pago antes de que llegue a 00:00, el horario se libera.</p>
         {/* WCAG 2.2.1: el límite de 15 minutos se anuncia al empezar (polite, no interrumpe el título). */}
         <p className="sr-only" aria-live="polite" aria-atomic="true" data-testid="aviso-inicio">
           {avisoInicio}
