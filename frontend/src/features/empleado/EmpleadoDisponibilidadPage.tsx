@@ -1,0 +1,72 @@
+import { Plus } from 'lucide-react';
+import { useState } from 'react';
+import { useEliminarMiFranja, useGuardarMiFranja, useMiAgenda, useMisServiciosPrestador } from '../../api/empleado';
+import type { AgendaFranja } from '../../api/types';
+import { Badge } from '../../components/ui/Badge';
+import { Button } from '../../components/ui/Button';
+import { Card, PageHeader } from '../../components/ui/Card';
+import { ErrorAlert, EstadoConsulta, Vacio } from '../../components/ui/Estados';
+import { Modal } from '../../components/ui/Modal';
+import { AgendaFranjasLista } from '../admin/AgendaFranjasLista';
+import { FranjaForm } from '../admin/FranjaForm';
+
+/** Disponibilidad propia: días, franjas, intervalo (buffer) y duración en modo flexible. */
+export function EmpleadoDisponibilidadPage() {
+  const servicios = useMisServiciosPrestador();
+  const agenda = useMiAgenda();
+  const guardar = useGuardarMiFranja();
+  const eliminar = useEliminarMiFranja();
+  const [editando, setEditando] = useState<AgendaFranja | 'nueva' | null>(null);
+  // Un servicio sin duración fija indica que el negocio delega la duración en el prestador.
+  const flexible = (servicios.data ?? []).some((s) => s.duracionMinutos === null);
+
+  const cerrar = () => {
+    setEditando(null);
+    guardar.reset();
+  };
+
+  return (
+    <div className="space-y-4">
+      <PageHeader
+        titulo="Mi disponibilidad"
+        descripcion="Configurá tus días laborales, franjas horarias y el intervalo entre turnos."
+        acciones={
+          <Button variante="acento" onClick={() => setEditando('nueva')} disabled={!servicios.data?.length} icono={<Plus className="size-4" aria-hidden />}>
+            Nueva franja
+          </Button>
+        }
+      />
+      <Card>
+        <h2 className="mb-2 font-semibold">Servicios que tengo habilitados</h2>
+        <EstadoConsulta consulta={servicios} vacio={<p className="text-sm text-primary/70">Todavía no tenés servicios habilitados: pedíselo al admin del negocio.</p>}>
+          {(lista) => (
+            <div className="flex flex-wrap gap-2">
+              {lista.map((s) => (
+                <Badge key={s.servicioId} tono={s.activo ? 'secundario' : 'neutro'}>
+                  {s.nombre} · {s.duracionMinutos ? `${s.duracionMinutos} min` : 'duración a definir por vos'}
+                </Badge>
+              ))}
+            </div>
+          )}
+        </EstadoConsulta>
+      </Card>
+      <ErrorAlert error={eliminar.error} />
+      <EstadoConsulta consulta={agenda} vacio={<Vacio titulo="No cargaste franjas todavía.">Sin franjas no aparecés en el portal de reservas.</Vacio>}>
+        {(franjas) => <AgendaFranjasLista franjas={franjas} mostrarEmpleado={false} onEditar={setEditando} onEliminar={(f) => eliminar.mutate(f.id)} eliminando={eliminar.isPending} />}
+      </EstadoConsulta>
+      {editando && (
+        <Modal abierto titulo={editando === 'nueva' ? 'Nueva franja' : 'Editar franja'} onCerrar={cerrar}>
+          <FranjaForm
+            servicios={servicios.data ?? []}
+            inicial={editando === 'nueva' ? null : editando}
+            flexible={flexible}
+            guardando={guardar.isPending}
+            error={guardar.error}
+            onCancelar={cerrar}
+            onGuardar={(req) => guardar.mutate({ ...(editando !== 'nueva' ? { id: editando.id } : {}), req }, { onSuccess: cerrar })}
+          />
+        </Modal>
+      )}
+    </div>
+  );
+}
