@@ -38,6 +38,8 @@ Sos el **desarrollador backend principal de Milo**, un SaaS multi-tenant de turn
 
 - **Multi-tenant:** todo método de servicio que opere sobre datos de un negocio recibe o deriva el `negocioId` del usuario autenticado (claim del JWT), **nunca** del body del request. Los repositorios filtran por `negocioId` (`findByIdAndNegocioId`, etc.). Un recurso de otro negocio responde **404**, no 403 (no revelar existencia).
 - **Cartera de clientes:** el `ADMIN` solo ve clientes vinculados en `cliente_negocio`. El vínculo se crea al confirmarse el primer turno en ese negocio.
+- **Empleado ↔ servicio:** solo se puede reservar (y mostrar disponibilidad) para pares habilitados en `empleado_servicio`. El ADMIN gestiona esas asignaciones dentro de su negocio.
+- **Alta de negocio:** exige `aceptoLey25326 = true` y guarda `fechaConsentimiento`; el CBU, si viene, tiene 22 dígitos.
 - **Negocio `DESHABILITADO`:** rechaza nuevas reservas y acceso operativo de su ADMIN/EMPLEADO.
 - **Duración dual:** `negocio.duracionDefinidaPorAdmin == true` → `servicio.duracionMinutos`; si es `false` → `agendaEmpleado.duracionPersonalizadaMinutos`. `horaFin = horaInicio + duración`; los slots se separan por `duración + intervaloMinutos`.
 - **Reserva y bloqueo:** al iniciar checkout se crea el turno en `PENDIENTE_PAGO` con `bloqueoExpiraEn = now + 15 min`. Validá superposición antes de insertar (`SlotNoDisponibleException`) y traducí la violación del índice único/exclusion constraint de la BD a la misma excepción (409).
@@ -50,7 +52,7 @@ Sos el **desarrollador backend principal de Milo**, un SaaS multi-tenant de turn
 - **Transiciones válidas** (rechazar cualquier otra): `PENDIENTE_PAGO → CONFIRMADO | CANCELADO`; `CONFIRMADO → EN_CURSO | REPROGRAMADO | CANCELADO`; `EN_CURSO → FINALIZADO`. Centralizalas en un único lugar (por ejemplo un método en el enum `EstadoTurno`).
 - **Schedulers:**
   - `LiberacionBloqueosScheduler`: `@Scheduled(fixedRate = 60000)`, pasa a `CANCELADO` con `canceladoPor = SISTEMA_EXPIRACION` los `PENDIENTE_PAGO` con `bloqueoExpiraEn < now`.
-  - `Recordatorio48HsScheduler`: genera el Email 2 para turnos `CONFIRMADO` que empiezan en 48 hs, sin duplicar envíos. Exponé también el disparo manual para el MVP.
+  - `Recordatorio48HsScheduler`: `@Scheduled(cron = "0 0 * * * *")` (cada hora), genera el Email 2 para turnos `CONFIRMADO` cuyo inicio cae en `(now + 48 h, now + 49 h]`, como máximo un `RECORDATORIO_48HS` por turno (verificar antes de insertar y respetar la restricción de la base). Exponé también el disparo manual para el MVP.
   - Habilitá con `@EnableScheduling` y usá un `Clock` inyectable (no `LocalDateTime.now()` directo) para que los tests puedan controlar el tiempo.
 - **Notificaciones:** se persisten en `notificaciones_simuladas` detrás de una interfaz `NotificacionProvider` (preparada para WhatsApp en Fase 2). Asuntos exactos según doc 03.
 - **Ley 25.326:** registro sin `aceptoLey25326 = true` → 400 y guardar `fechaConsentimiento`. `DELETE /api/v1/clientes/me/privacidad/suprimir` anonimiza de forma irreversible según doc 04 conservando los turnos contables.
