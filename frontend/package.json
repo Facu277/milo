@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "a11y:contraste": "node scripts/contraste-navegador.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.7",

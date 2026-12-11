@@ -225,12 +225,32 @@ describe('<AdminServiciosPage /> — ABM de servicios', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
-  it('desactivar (reversible, sin confirmación) envía PATCH /estado', async () => {
+  it('desactivar: pide confirmación (como la baja) y recién al confirmar envía PATCH /estado', async () => {
     renderPagina();
     const patch = vi.spyOn(api, 'patch').mockResolvedValue({ data: { ...CORTE, activo: false } });
     await screen.findByText(CORTE.nombre);
-    await userEvent.click(screen.getByRole('button', { name: /desactivar/i }));
+    const disparador = screen.getByRole('button', { name: /desactivar/i });
+    await userEvent.click(disparador);
+    const dialogo = screen.getByRole('dialog', { name: 'Desactivar el servicio' });
+    expect(dialogo).toHaveTextContent(CORTE.nombre);
+    expect(within(dialogo).getByRole('button', { name: 'Cancelar' })).toHaveFocus();
+    await userEvent.click(within(dialogo).getByRole('button', { name: 'Cancelar' }));
+    expect(patch).not.toHaveBeenCalled();
+    expect(disparador).toHaveFocus();
+
+    await userEvent.click(disparador);
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Desactivar el servicio' })).getByRole('button', { name: 'Desactivar' }));
     expect(patch).toHaveBeenCalledWith(`/admin/servicios/${CORTE.id}/estado`, { activo: false });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('activar un servicio inactivo no pide confirmación', async () => {
+    renderPagina({ servicios: [{ ...CORTE, activo: false }] });
+    const patch = vi.spyOn(api, 'patch').mockResolvedValue({ data: CORTE });
+    await screen.findByText(CORTE.nombre);
+    await userEvent.click(screen.getByRole('button', { name: /^activar/i }));
+    expect(patch).toHaveBeenCalledWith(`/admin/servicios/${CORTE.id}/estado`, { activo: true });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('el modal de alta no tiene violaciones de axe y Escape lo cierra devolviendo el foco', async () => {

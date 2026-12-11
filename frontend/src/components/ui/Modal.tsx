@@ -1,12 +1,30 @@
 import { X } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { apilarDialogo, desapilarDialogo, esDialogoSuperior } from './fondoInerte';
 
 const ENFOCABLES =
   'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), iframe, [tabindex]:not([tabindex="-1"])';
 
+/** Si el disparador ya no existe (p. ej. se eliminó la fila), el foco va al contenido principal. */
+function devolverFoco(previo: HTMLElement | null): void {
+  if (previo?.isConnected && !previo.closest('[inert]')) {
+    previo.focus();
+    return;
+  }
+  const principal = document.getElementById('contenido') ?? document.querySelector<HTMLElement>('main');
+  if (!principal) return;
+  if (!principal.hasAttribute('tabindex')) principal.setAttribute('tabindex', '-1');
+  principal.focus();
+}
+
 /**
  * Diálogo modal accesible: role="dialog", aria-modal, foco inicial dentro, Tab no sale del
  * diálogo, Escape cierra y el foco vuelve al elemento que lo abrió.
+ *
+ * Se monta en un portal sobre {@code <body>} y, mientras está abierto, el resto de la app queda
+ * con {@code inert} (ver fondoInerte.ts): el modo navegación del lector de pantalla no lee el
+ * fondo. Con diálogos apilados solo el de más arriba atiende Escape y la trampa de foco.
  */
 export function Modal({
   abierto,
@@ -25,6 +43,7 @@ export function Modal({
 }) {
   const idTitulo = useId();
   const ref = useRef<HTMLDivElement>(null);
+  const capaRef = useRef<HTMLDivElement>(null);
   // onCerrar suele ser una función inline: guardarla en una ref evita que cada render del padre
   // vuelva a correr el efecto (eso devolvía el foco al disparador y lo reubicaba en el primer
   // campo, p. ej. a mitad de tipear la contraseña en "Suprimir mis datos").
@@ -37,9 +56,12 @@ export function Modal({
     if (!abierto) return;
     const previo = document.activeElement as HTMLElement | null;
     const nodo = ref.current;
+    const capa = capaRef.current;
+    if (capa) apilarDialogo(capa);
     const enfocable = nodo?.querySelector<HTMLElement>('input:not([disabled]), textarea:not([disabled]), select:not([disabled]), button:not([data-cerrar]):not([disabled])');
     (enfocable ?? nodo)?.focus();
     const onKey = (e: KeyboardEvent) => {
+      if (!esDialogoSuperior(capa)) return;
       if (e.key === 'Escape') {
         onCerrarRef.current();
         return;
@@ -66,13 +88,15 @@ export function Modal({
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('keydown', onKey);
-      previo?.focus?.();
+      // Primero se restaura el fondo (el disparador puede estar dentro de lo que era inerte).
+      if (capa) desapilarDialogo(capa);
+      devolverFoco(previo);
     };
   }, [abierto]);
 
   if (!abierto) return null;
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-primary/60 p-4" onMouseDown={(e) => e.target === e.currentTarget && onCerrar()}>
+  return createPortal(
+    <div ref={capaRef} className="fixed inset-0 z-50 flex items-center justify-center bg-primary/60 p-4" onMouseDown={(e) => e.target === e.currentTarget && onCerrar()}>
       <div
         ref={ref}
         role="dialog"
@@ -92,6 +116,7 @@ export function Modal({
         <div className="space-y-4 px-5 py-4">{children}</div>
         {pie && <div className="flex flex-wrap justify-end gap-2 border-t border-primary/10 px-5 py-3">{pie}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

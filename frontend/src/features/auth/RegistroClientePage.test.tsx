@@ -37,4 +37,24 @@ describe('<RegistroClientePage /> — consentimiento Ley 25.326', () => {
     expect(post).toHaveBeenCalledWith('/auth/registro-cliente', expect.objectContaining({ aceptoLey25326: true, email: 'ana@example.com' }));
     post.mockRestore();
   });
+
+  it('el link a la Política de Privacidad avisa que se abre en una pestaña nueva y conserva rel="noopener noreferrer"', () => {
+    renderConProveedores(<RegistroClientePage />);
+    const link = screen.getByRole('link', { name: 'Política de Privacidad (se abre en una pestaña nueva)' });
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    // El ícono es decorativo: el aviso lo da el texto para lectores de pantalla.
+    expect(link.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('ningún link con target="_blank" queda sin aviso ni rel seguro', () => {
+    renderConProveedores(<RegistroClientePage />);
+    const nuevos = [...document.querySelectorAll('a[target="_blank"]')];
+    expect(nuevos.length).toBeGreaterThan(0);
+    for (const a of nuevos) {
+      expect(a.textContent).toMatch(/se abre en una pestaña nueva/);
+      expect(a.getAttribute('rel')).toContain('noopener');
+    }
+  });
 });
+

@@ -5,6 +5,7 @@ import type { SlotDisponible } from '../../api/types';
 import { Cargando, ErrorAlert, Vacio } from '../../components/ui/Estados';
 import { Input } from '../../components/ui/Field';
 import { formatFechaCorta, formatFechaLarga, formatHora, hoyArgentina, sumarDias } from '../../lib/format';
+import { useNavegacionRoving } from '../../lib/useNavegacionRoving';
 
 import { CUALQUIERA } from './slots';
 
@@ -59,6 +60,38 @@ export function SelectorHorario({
   const proximos = useMemo(() => Array.from({ length: dias }, (_, i) => sumarDias(hoy, i)), [hoy, dias]);
   const cualquiera = empleadoId === CUALQUIERA;
 
+  const opcionesPrestador = [{ id: CUALQUIERA, nombreCompleto: 'Cualquiera disponible', especializacion: null }, ...(prestadores.data ?? [])];
+  const opcionesHorario: { clave: string; elegido: SlotElegido; detalle: string }[] = !disponibilidad.data
+    ? []
+    : cualquiera
+      ? agruparPorHorario(disponibilidad.data.slots).map(({ slot, cantidad }) => ({
+          clave: `*|${slot.horaInicio}`,
+          elegido: { horaInicio: slot.horaInicio, horaFin: slot.horaFin, empleadoId: null, empleadoNombre: null, duracionMinutos: slot.duracionMinutos },
+          detalle: cantidad === 1 ? slot.empleadoNombre : `${cantidad} disponibles`,
+        }))
+      : disponibilidad.data.slots.map((slot) => ({
+          clave: `${slot.empleadoId}|${slot.horaInicio}`,
+          elegido: { horaInicio: slot.horaInicio, horaFin: slot.horaFin, empleadoId: slot.empleadoId, empleadoNombre: slot.empleadoNombre, duracionMinutos: slot.duracionMinutos },
+          detalle: `${slot.duracionMinutos} min`,
+        }));
+
+  // Cada grupo es un solo tab stop; las flechas mueven y seleccionan (ARIA APG "Radio Group").
+  const rovingPrestador = useNavegacionRoving({
+    opciones: opcionesPrestador,
+    seleccionado: opcionesPrestador.findIndex((p) => p.id === empleadoId),
+    onSeleccionar: (p) => onEmpleado(p.id),
+  });
+  const rovingDia = useNavegacionRoving({
+    opciones: proximos,
+    seleccionado: proximos.indexOf(fecha),
+    onSeleccionar: onFecha,
+  });
+  const rovingHorario = useNavegacionRoving({
+    opciones: opcionesHorario,
+    seleccionado: opcionesHorario.findIndex((o) => o.clave === seleccion),
+    onSeleccionar: (o) => onSlot(o.elegido),
+  });
+
   return (
     <div className="space-y-5">
       <fieldset>
@@ -71,7 +104,7 @@ export function SelectorHorario({
           <ErrorAlert error={prestadores.error} reintentar={() => void prestadores.refetch()} />
         ) : (
           <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Prestador">
-            {[{ id: CUALQUIERA, nombreCompleto: 'Cualquiera disponible', especializacion: null }, ...(prestadores.data ?? [])].map((p) => {
+            {opcionesPrestador.map((p, i) => {
               const activo = empleadoId === p.id;
               return (
                 <button
@@ -79,6 +112,7 @@ export function SelectorHorario({
                   type="button"
                   role="radio"
                   aria-checked={activo}
+                  {...rovingPrestador.propsOpcion(i)}
                   onClick={() => onEmpleado(p.id)}
                   className={`rounded-lg border px-3 py-2 text-left text-sm ${activo ? 'border-primary bg-primary text-white' : 'border-primary/20 bg-white hover:border-primary/50'}`}
                 >
@@ -97,7 +131,7 @@ export function SelectorHorario({
           <CalendarDays className="size-4" aria-hidden /> Día
         </legend>
         <div className="flex gap-2 overflow-x-auto pb-1" role="radiogroup" aria-label="Día">
-          {proximos.map((f) => {
+          {proximos.map((f, i) => {
             const activo = f === fecha;
             const visible = f === hoy ? 'Hoy' : formatFechaCorta(f);
             return (
@@ -106,6 +140,7 @@ export function SelectorHorario({
                 type="button"
                 role="radio"
                 aria-checked={activo}
+                {...rovingDia.propsOpcion(i)}
                 // WCAG 2.5.3: el nombre accesible empieza con el texto visible ("Hoy", "Lun 14/12").
                 aria-label={`${visible}, ${formatFechaLarga(f)}`}
                 onClick={() => onFecha(f)}
@@ -135,41 +170,24 @@ export function SelectorHorario({
           <Vacio titulo="No hay horarios libres ese día.">Probá con otro día o con otro prestador.</Vacio>
         ) : (
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6" role="radiogroup" aria-label="Horario">
-            {cualquiera
-              ? agruparPorHorario(disponibilidad.data.slots).map(({ slot, cantidad }) => {
-                  const clave = `*|${slot.horaInicio}`;
-                  const activo = seleccion === clave;
-                  return (
-                    <button
-                      key={clave}
-                      type="button"
-                      role="radio"
-                      aria-checked={activo}
-                      onClick={() => onSlot({ horaInicio: slot.horaInicio, horaFin: slot.horaFin, empleadoId: null, empleadoNombre: null, duracionMinutos: slot.duracionMinutos })}
-                      className={`rounded-lg border px-2 py-2 text-sm ${activo ? 'border-accent bg-accent font-semibold text-primary' : 'border-primary/20 bg-white hover:border-accent'}`}
-                    >
-                      <span className="block font-semibold">{formatHora(slot.horaInicio)}</span>
-                      <span className="block text-xs text-primary/70">{cantidad === 1 ? slot.empleadoNombre : `${cantidad} disponibles`}</span>
-                    </button>
-                  );
-                })
-              : disponibilidad.data.slots.map((slot) => {
-                  const clave = `${slot.empleadoId}|${slot.horaInicio}`;
-                  const activo = seleccion === clave;
-                  return (
-                    <button
-                      key={clave}
-                      type="button"
-                      role="radio"
-                      aria-checked={activo}
-                      onClick={() => onSlot({ horaInicio: slot.horaInicio, horaFin: slot.horaFin, empleadoId: slot.empleadoId, empleadoNombre: slot.empleadoNombre, duracionMinutos: slot.duracionMinutos })}
-                      className={`rounded-lg border px-2 py-2 text-sm ${activo ? 'border-accent bg-accent font-semibold text-primary' : 'border-primary/20 bg-white hover:border-accent'}`}
-                    >
-                      <span className="block font-semibold">{formatHora(slot.horaInicio)}</span>
-                      <span className="block text-xs text-primary/70">{slot.duracionMinutos} min</span>
-                    </button>
-                  );
-                })}
+            {opcionesHorario.map(({ clave, elegido, detalle }, i) => {
+              const activo = seleccion === clave;
+              return (
+                <button
+                  key={clave}
+                  type="button"
+                  role="radio"
+                  aria-checked={activo}
+                  {...rovingHorario.propsOpcion(i)}
+                  onClick={() => onSlot(elegido)}
+                  className={`rounded-lg border px-2 py-2 text-sm ${activo ? 'border-accent bg-accent font-semibold text-primary' : 'border-primary/20 bg-white hover:border-accent'}`}
+                >
+                  <span className="block font-semibold">{formatHora(elegido.horaInicio)}</span>
+                  {/* Sobre el fondo accent del horario elegido, /70 queda en 3,4:1: ahí va text-primary (5,8:1). */}
+                  <span className={`block text-xs ${activo ? 'text-primary' : 'text-primary/70'}`}>{detalle}</span>
+                </button>
+              );
+            })}
           </div>
         )}
       </section>

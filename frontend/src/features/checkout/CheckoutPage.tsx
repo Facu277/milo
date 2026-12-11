@@ -15,6 +15,7 @@ import { ResumenTurno } from '../cliente/ResumenTurno';
 import { formatARS } from '../../lib/format';
 import { desfaseDe } from '../../lib/reglas';
 import { rutaSelectorDe } from '../../lib/rutas';
+import { useNavegacionRoving } from '../../lib/useNavegacionRoving';
 
 const AVISO_EXPIRADO =
   'Pasaron los 15 minutos para completar el pago y el horario se liberó. Elegí un horario nuevo para volver a reservar.';
@@ -23,13 +24,16 @@ const EXTENSIONES = /\.(pdf|jpe?g|png)$/i;
 
 const SOLO_MERCADO_PAGO = 'Este negocio solo acepta Mercado Pago';
 
+const MEDIOS = ['MP', 'TRANSFERENCIA'] as const;
+type Medio = (typeof MEDIOS)[number];
+
 export function CheckoutPage() {
   const { turnoId } = useParams();
   const navigate = useNavigate();
   const turno = useMiTurno(turnoId, { refetchInterval: 15_000 });
   const mp = usePagoMercadoPago();
   const transferencia = useComprobanteTransferencia();
-  const [medio, setMedio] = useState<'MP' | 'TRANSFERENCIA'>('MP');
+  const [medio, setMedio] = useState<Medio>('MP');
   const [archivo, setArchivo] = useState<File | null>(null);
   const [errorArchivo, setErrorArchivo] = useState<string>();
   const [ultimoPago, setUltimoPago] = useState<PagoResponse | null>(null);
@@ -44,6 +48,28 @@ export function CheckoutPage() {
     navigate(rutaSelectorDe(datos), { replace: true, state: { aviso: AVISO_EXPIRADO } });
   }, [datos, navigate]);
 
+  // 409: el negocio no informó CBU ni alias (lo dice el GET de datos o el POST del comprobante).
+  const sinTransferencia =
+    comprobanteRechazadoPorNegocio ||
+    esCodigo(datosTransferencia.error, CODIGO_TRANSFERENCIA_NO_DISPONIBLE) ||
+    esCodigo(mp.error ?? transferencia.error, CODIGO_TRANSFERENCIA_NO_DISPONIBLE);
+  const medioActivo: Medio = sinTransferencia ? 'MP' : medio;
+  // Pestañas según ARIA APG: un solo tab stop, flechas izquierda/derecha (con vuelta), Home/End
+  // y activación automática. "Transferencia" se saltea cuando el negocio no la acepta.
+  const rovingMedios = useNavegacionRoving({
+    opciones: MEDIOS,
+    seleccionado: MEDIOS.indexOf(medioActivo),
+    deshabilitada: (m) => m === 'TRANSFERENCIA' && sinTransferencia,
+    onSeleccionar: setMedio,
+    orientacion: 'horizontal',
+  });
+  // Si la pestaña con foco pasa a deshabilitada (409), el foco no se pierde: va a Mercado Pago.
+  useEffect(() => {
+    if (sinTransferencia && document.activeElement === document.getElementById('tab-transferencia')) {
+      document.getElementById('tab-mp')?.focus();
+    }
+  }, [sinTransferencia]);
+
   if (turno.isPending) return <Cargando />;
   if (turno.error || !datos) return <ErrorAlert error={turno.error} titulo="No encontramos esta reserva" reintentar={() => void turno.refetch()} />;
 
@@ -52,12 +78,6 @@ export function CheckoutPage() {
   if (errorPago?.codigo === CODIGO_BLOQUEO_EXPIRADO || errorDatosTransferencia?.codigo === CODIGO_BLOQUEO_EXPIRADO) {
     return <Expirado turno={datos} />;
   }
-  // 409: el negocio no informó CBU ni alias (lo dice el GET de datos o el POST del comprobante).
-  const sinTransferencia =
-    comprobanteRechazadoPorNegocio ||
-    errorDatosTransferencia?.codigo === CODIGO_TRANSFERENCIA_NO_DISPONIBLE ||
-    errorPago?.codigo === CODIGO_TRANSFERENCIA_NO_DISPONIBLE;
-  const medioActivo = sinTransferencia ? 'MP' : medio;
 
   if (datos.estado === 'CONFIRMADO') {
     return <Confirmado turno={datos} pago={ultimoPago} />;
@@ -113,8 +133,17 @@ export function CheckoutPage() {
           <CuentaRegresiva bloqueoExpiraEn={datos.bloqueoExpiraEn} desfaseMs={desfaseDe(datos.id)} onExpirar={volverAlSelector} />
           <Card>
             <h2 className="text-lg font-semibold">Elegí cómo pagar</h2>
-            <div className="mt-3 grid grid-cols-2 gap-2" role="tablist" aria-label="Medio de pago">
-              <button type="button" role="tab" id="tab-mp" aria-selected={medioActivo === 'MP'} aria-controls={medioActivo === 'MP' ? 'panel-medio-pago' : undefined} onClick={() => setMedio('MP')} className={`flex items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium ${medioActivo === 'MP' ? 'border-primary bg-primary text-white' : 'border-primary/20'}`}>
+            <div className="mt-3 grid grid-cols-2 gap-2" role="tablist" aria-label="Medio de pago" aria-orientation="horizontal">
+              <button
+                type="button"
+                role="tab"
+                id="tab-mp"
+                aria-selected={medioActivo === 'MP'}
+                aria-controls={medioActivo === 'MP' ? 'panel-medio-pago' : undefined}
+                {...rovingMedios.propsOpcion(0)}
+                onClick={() => setMedio('MP')}
+                className={`flex items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium ${medioActivo === 'MP' ? 'border-primary bg-primary text-white' : 'border-primary/20'}`}
+              >
                 <CreditCard className="size-4" aria-hidden /> Mercado Pago
               </button>
               <button
@@ -125,6 +154,7 @@ export function CheckoutPage() {
                 aria-controls={medioActivo === 'TRANSFERENCIA' ? 'panel-medio-pago' : undefined}
                 aria-describedby={sinTransferencia ? 'solo-mercado-pago' : undefined}
                 disabled={sinTransferencia}
+                {...rovingMedios.propsOpcion(1)}
                 onClick={() => setMedio('TRANSFERENCIA')}
                 className={`flex items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 ${medioActivo === 'TRANSFERENCIA' ? 'border-primary bg-primary text-white' : 'border-primary/20'}`}
               >
@@ -208,14 +238,25 @@ function aApiErrorSiHay(e: unknown) {
   return e ? aApiError(e) : null;
 }
 
+function esCodigo(e: unknown, codigo: string): boolean {
+  return aApiErrorSiHay(e)?.codigo === codigo;
+}
+
 function Expirado({ turno }: { turno: Turno }) {
+  // El aviso recibe el foco al aparecer: el lector lo anuncia y el siguiente Tab es el link.
+  const aviso = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    aviso.current?.focus();
+  }, []);
   return (
     <Card className="mx-auto max-w-xl space-y-4 text-center">
-      <Alert tipo="advertencia" titulo="Se venció el tiempo para pagar">
-        {AVISO_EXPIRADO}
-      </Alert>
+      <div ref={aviso} tabIndex={-1} className="rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary-strong">
+        <Alert tipo="advertencia" titulo="Se venció el tiempo para pagar">
+          {AVISO_EXPIRADO}
+        </Alert>
+      </div>
       <Link to={rutaSelectorDe(turno)} className={clasesBoton('primario')}>
-        Elegir otro horario
+        Elegir un horario nuevo en {turno.negocioNombre}
       </Link>
     </Card>
   );

@@ -10,6 +10,7 @@ import { Card, PageHeader } from '../../components/ui/Card';
 import { ErrorAlert, EstadoConsulta, Vacio } from '../../components/ui/Estados';
 import { Input, Textarea } from '../../components/ui/Field';
 import { Modal } from '../../components/ui/Modal';
+import { ModalConfirmacion } from '../../components/ui/ModalConfirmacion';
 import { formatARS, montoParaTransferir, parsearMontoArs } from '../../lib/format';
 import { useEnfocarPrimerError } from '../../lib/useEnfocarPrimerError';
 import { hayErrores, validarServicio } from './validacion';
@@ -21,6 +22,11 @@ export function AdminServiciosPage() {
   const baja = useBajaServicio();
   const [editando, setEditando] = useState<Servicio | 'nuevo' | null>(null);
   const [aDarDeBaja, setADarDeBaja] = useState<Servicio | null>(null);
+  const [aDesactivar, setADesactivar] = useState<Servicio | null>(null);
+  const cerrarDesactivar = () => {
+    setADesactivar(null);
+    cambiarActivo.reset();
+  };
   const duracionFija = config.data?.duracionDefinidaPorAdmin ?? true;
 
   return (
@@ -34,7 +40,7 @@ export function AdminServiciosPage() {
           </Button>
         }
       />
-      <ErrorAlert error={cambiarActivo.error ?? baja.error} className="mb-4" />
+      <ErrorAlert error={(aDesactivar ? null : cambiarActivo.error) ?? baja.error} className="mb-4" />
       <EstadoConsulta consulta={servicios} vacio={<Vacio titulo="Todavía no cargaste servicios." />}>
         {(lista) => (
           <Card className="overflow-x-auto p-0">
@@ -66,7 +72,8 @@ export function AdminServiciosPage() {
                         <Button
                           variante="secundario"
                           tamanio="sm"
-                          onClick={() => cambiarActivo.mutate({ id: s.id, activo: !s.activo })}
+                          // Desactivar saca el servicio del portal: se confirma (activar no).
+                          onClick={() => (s.activo ? setADesactivar(s) : cambiarActivo.mutate({ id: s.id, activo: true }))}
                           disabled={cambiarActivo.isPending}
                           icono={s.activo ? <PowerOff className="size-4" aria-hidden /> : <Power className="size-4" aria-hidden />}
                         >
@@ -86,6 +93,19 @@ export function AdminServiciosPage() {
           </Card>
         )}
       </EstadoConsulta>
+      <ModalConfirmacion
+        abierto={aDesactivar !== null}
+        titulo="Desactivar el servicio"
+        textoConfirmar="Desactivar"
+        cargando={cambiarActivo.isPending}
+        error={cambiarActivo.error}
+        onCerrar={cerrarDesactivar}
+        onConfirmar={() => aDesactivar && cambiarActivo.mutate({ id: aDesactivar.id, activo: false }, { onSuccess: cerrarDesactivar })}
+      >
+        <p>
+          “{aDesactivar?.nombre}” deja de aparecer en el portal de reservas hasta que lo vuelvas a activar. Los turnos ya reservados se mantienen.
+        </p>
+      </ModalConfirmacion>
       {editando && <ServicioModal servicio={editando === 'nuevo' ? null : editando} duracionFija={duracionFija} onCerrar={() => setEditando(null)} />}
       <Modal
         abierto={aDarDeBaja !== null}

@@ -3,18 +3,22 @@ package com.milo.service;
 import static com.milo.support.SeedIds.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.milo.config.ClockConfig;
 import com.milo.config.security.UsuarioAutenticado;
 import com.milo.dto.agenda.SlotDisponibleResponse;
 import com.milo.dto.turno.ReservaRequest;
 import com.milo.dto.turno.TurnoResponse;
 import com.milo.exception.SlotNoDisponibleException;
 import com.milo.support.IntegracionTestBase;
+import com.milo.support.TurnoSql;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.OffsetDateTime;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
@@ -121,8 +125,76 @@ class ReservaConcurrenteIT extends IntegracionTestBase {
     }
 
     // ------------------------------------------------------------------
+    // Liberación perezosa de un checkout vencido (docs/02 §2.4)
+    // ------------------------------------------------------------------
+
+    @Test
+    void dosReservasSimultaneasSobreUnCheckoutVencidoExactamenteUnaExitosaYElVencidoSeCancelaUnaVez()
+            throws Exception {
+        for (int ronda = 0; ronda < RONDAS; ronda++) {
+            LocalDate fecha = miercolesDentroDeSemanas(12 + ronda);
+            SlotDisponibleResponse slot = primerSlot(SRV_LIMPIEZA_FACIAL, fecha);
+            UUID vencido = checkoutVencidoDeTomas(fecha, slot);
+            ReservaRequest request = new ReservaRequest(NEGOCIO_BELGRANO, SRV_LIMPIEZA_FACIAL, SOFIA_EMPLEADO, fecha,
+                    slot.horaInicio());
+
+            List<Object> resultados = carrera(
+                    () -> reservarComo(cliente(JUAN_CLIENTE, EMAIL_JUAN), request),
+                    () -> reservarComo(cliente(FLOR_CLIENTE, EMAIL_FLOR), request));
+
+            assertThat(resultados).filteredOn(TurnoResponse.class::isInstance).as("ronda %d", ronda).hasSize(1);
+            assertThat(resultados).filteredOn(SlotNoDisponibleException.class::isInstance).as("ronda %d", ronda)
+                    .hasSize(1);
+            assertThat(turnosActivos(fecha)).as("ronda %d", ronda).isEqualTo(1);
+            assertExpiradoPorSistema(vencido, ronda);
+            borrarReservasDe(fecha);
+        }
+    }
+
+    @Test
+    void schedulerYReservaSimultaneosSobreElMismoVencidoLaReservaSiempreProspera() throws Exception {
+        // Si el scheduler toma la fila primero, la reserva ESPERA su commit (FOR UPDATE sin SKIP
+        // LOCKED) y la reevalúa ya CANCELADA; si la toma la reserva, el scheduler la saltea (SKIP
+        // LOCKED). En ningún intercalado hay 409 espurio ni doble procesamiento.
+        for (int ronda = 0; ronda < RONDAS; ronda++) {
+            LocalDate fecha = miercolesDentroDeSemanas(20 + ronda);
+            SlotDisponibleResponse slot = primerSlot(SRV_LIMPIEZA_FACIAL, fecha);
+            UUID vencido = checkoutVencidoDeTomas(fecha, slot);
+            ReservaRequest request = new ReservaRequest(NEGOCIO_BELGRANO, SRV_LIMPIEZA_FACIAL, SOFIA_EMPLEADO, fecha,
+                    slot.horaInicio());
+
+            List<Object> resultados = carrera(
+                    () -> turnoService.liberarBloqueosVencidos(),
+                    () -> reservarComo(cliente(JUAN_CLIENTE, EMAIL_JUAN), request));
+
+            assertThat(resultados.get(1)).as("ronda %d", ronda).isInstanceOf(TurnoResponse.class);
+            assertThat(turnosActivos(fecha)).as("ronda %d", ronda).isEqualTo(1);
+            assertExpiradoPorSistema(vencido, ronda);
+            borrarReservasDe(fecha);
+        }
+    }
+
+    // ------------------------------------------------------------------
     // Helpers
     // ------------------------------------------------------------------
+
+    /** Checkout de Tomás en el slot, confirmado en la BD con el bloqueo vencido hace 2 minutos. */
+    private UUID checkoutVencidoDeTomas(LocalDate fecha, SlotDisponibleResponse slot) {
+        UUID id = TurnoSql.turno(jdbc).cliente(TOMAS_CLIENTE).fecha(fecha).horario(slot.horaInicio(), slot.horaFin())
+                .estado("PENDIENTE_PAGO").metodoPago(null)
+                .bloqueo(OffsetDateTime.now(ClockConfig.ZONA_ARGENTINA).minusMinutes(2)).insertar();
+        // La disponibilidad ya lo ignora (precondición del 409 espurio original).
+        assertThat(slotsDe(SRV_LIMPIEZA_FACIAL, fecha)).contains(slot.horaInicio());
+        return id;
+    }
+
+    private void assertExpiradoPorSistema(UUID turnoId, int ronda) {
+        Map<String, Object> fila = jdbc.queryForMap(
+                "select estado, cancelado_por, motivo_cancelacion from turnos where id = ?", turnoId);
+        assertThat(fila.get("estado")).as("ronda %d", ronda).isEqualTo("CANCELADO");
+        assertThat(fila.get("cancelado_por")).as("ronda %d", ronda).isEqualTo("SISTEMA_EXPIRACION");
+        assertThat(fila.get("motivo_cancelacion")).as("ronda %d", ronda).isEqualTo(TurnoService.MOTIVO_EXPIRACION);
+    }
 
     interface Reserva {
         Object ejecutar() throws Exception;

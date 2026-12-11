@@ -5,6 +5,7 @@ import com.milo.config.security.AuthContext;
 import com.milo.config.security.UsuarioAutenticado;
 import com.milo.domain.entity.Negocio;
 import com.milo.domain.entity.Turno;
+import com.milo.domain.entity.UsuarioNegocio;
 import com.milo.domain.enums.CanceladoPor;
 import com.milo.domain.enums.EstadoTurno;
 import com.milo.domain.enums.RolSistema;
@@ -125,8 +126,11 @@ public class CancelacionService {
 
         SlotDisponibleResponse slot = turnoService.resolverSlot(negocio, original.getServicio(), request.empleadoId(),
                 request.fecha(), request.horaInicio());
-        Turno nuevo = turnoService.nuevoTurno(negocio, original.getCliente(), turnoService.empleadoDelSlot(negocio, slot),
-                original.getServicio(), request.fecha(), slot, EstadoTurno.CONFIRMADO);
+        UsuarioNegocio empleado = turnoService.empleadoDelSlot(negocio, slot);
+        // Checkouts vencidos que el scheduler todavía no liberó en el nuevo horario (docs/02 §2.4).
+        turnoService.liberarBloqueosVencidosQueSolapan(negocio.getId(), slot, request.fecha());
+        Turno nuevo = turnoService.nuevoTurno(negocio, original.getCliente(), empleado, original.getServicio(),
+                request.fecha(), slot, EstadoTurno.CONFIRMADO);
         nuevo.setMontoArs(original.getMontoArs());
         nuevo.setMetodoPago(original.getMetodoPago());
         nuevo.setComprobanteUrl(original.getComprobanteUrl());

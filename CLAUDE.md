@@ -78,6 +78,7 @@ Milo/                         # Raíz del repositorio git
 * **Sin Estado `Pendiente a Confirmar`:** Una vez acreditado el pago (Mercado Pago simulado o comprobante de transferencia), el turno pasa directamente de `PENDIENTE_PAGO` a `CONFIRMADO`.
 * **Estados Válidos del Turno:** `PENDIENTE_PAGO`, `CONFIRMADO`, `EN_CURSO`, `FINALIZADO`, `REPROGRAMADO`, `CANCELADO`.
 * **Bloqueo Temporal:** Al iniciar checkout se bloquea el slot por `15 minutos` (`bloqueo_expira_en`). Un scheduler (`@Scheduled`) libera automáticamente los turnos vencidos no abonados.
+* **Horas en consultas JPQL:** no bindear parámetros `LocalTime` en JPQL/SQL. Con la JVM en UTC (contenedores) y `hibernate.jdbc.time_zone` en Argentina, Hibernate los corre 3 hs. Comparar horas en Java con los valores leídos de la entidad (ver `ServidorEnUtcIT`).
 * **Regla de Duración Dual:** Si `negocio.duracionDefinidaPorAdmin == true`, se usa `servicio.duracionMinutos`; si es `false`, se usa `agendaEmpleado.duracionPersonalizadaMinutos`.
 * **Identidad Visual (Tailwind / CSS):**
   * Primario: `#1E293B` (Slate 800)

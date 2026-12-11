@@ -11,6 +11,7 @@ import { clasesBoton } from '../../components/ui/clases';
 import { Card } from '../../components/ui/Card';
 import { Cargando, ErrorAlert, Vacio } from '../../components/ui/Estados';
 import { formatARS, formatFechaLarga, formatHora, hoyArgentina, capitalizar } from '../../lib/format';
+import { useNavegacionRoving } from '../../lib/useNavegacionRoving';
 import { SelectorHorario } from './SelectorHorario';
 import { CUALQUIERA, claveSlot } from './slots';
 
@@ -38,6 +39,12 @@ export function ReservarPage() {
   const servicio = servicios.data?.find((s) => s.id === servicioId);
   const prestador = prestadores.data?.find((p) => p.id === empleadoId);
   const resumenRef = useRef<HTMLDivElement>(null);
+  const avisoRef = useRef<HTMLDivElement>(null);
+  const hayAviso = Boolean(aviso) && !negocio.isPending;
+  // Checkout vencido: el foco va al aviso para que el lector lo lea y el teclado arranque ahí.
+  useEffect(() => {
+    if (hayAviso) avisoRef.current?.focus();
+  }, [hayAviso]);
 
   const actualizar = (cambios: Record<string, string | null>) => {
     const nuevo = new URLSearchParams(params);
@@ -46,8 +53,19 @@ export function ReservarPage() {
     reservar.reset();
   };
 
+  const listaServicios = servicios.data ?? [];
+  const elegirServicio = (id: string) => actualizar({ servicio: id, empleado: null, hora: null, fecha: fecha || hoyArgentina() });
+  const rovingServicio = useNavegacionRoving({
+    opciones: listaServicios,
+    seleccionado: listaServicios.findIndex((s) => s.id === servicioId),
+    onSeleccionar: (s) => elegirServicio(s.id),
+  });
+
+  // Al elegir horario con el mouse se acerca el resumen; con flechas no, para no alejar de la
+  // vista la opción que tiene el foco mientras se recorre el grupo.
+  const eleccionPorTeclado = useRef(false);
   useEffect(() => {
-    if (hora) resumenRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+    if (hora && !eleccionPorTeclado.current) resumenRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
   }, [hora]);
 
   if (negocio.isPending) return <Cargando />;
@@ -76,9 +94,11 @@ export function ReservarPage() {
   return (
     <div className="space-y-6">
       {aviso && (
-        <Alert tipo="advertencia" titulo="Se venció el tiempo para pagar">
-          {aviso}
-        </Alert>
+        <div ref={avisoRef} tabIndex={-1} className="rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary-strong">
+          <Alert tipo="advertencia" titulo="Se venció el tiempo para pagar">
+            {aviso}
+          </Alert>
+        </div>
       )}
       <Card>
         <h1 className="text-2xl font-bold">{n.nombre}</h1>
@@ -112,7 +132,7 @@ export function ReservarPage() {
               <Vacio titulo="Este negocio todavía no publicó servicios." />
             ) : (
               <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Servicio">
-                {servicios.data.map((s) => {
+                {servicios.data.map((s, i) => {
                   const activo = s.id === servicioId;
                   return (
                     <button
@@ -120,7 +140,8 @@ export function ReservarPage() {
                       type="button"
                       role="radio"
                       aria-checked={activo}
-                      onClick={() => actualizar({ servicio: s.id, empleado: null, hora: null, fecha: fecha || hoyArgentina() })}
+                      {...rovingServicio.propsOpcion(i)}
+                      onClick={() => elegirServicio(s.id)}
                       className={`rounded-lg border p-3 text-left ${activo ? 'border-primary ring-2 ring-primary' : 'border-primary/20 hover:border-primary/50'}`}
                     >
                       <span className="flex items-start justify-between gap-2">
@@ -141,7 +162,14 @@ export function ReservarPage() {
           </Card>
 
           {servicioId && negocioId && (
-            <Card>
+            <Card
+              onKeyDownCapture={() => {
+                eleccionPorTeclado.current = true;
+              }}
+              onPointerDownCapture={() => {
+                eleccionPorTeclado.current = false;
+              }}
+            >
               <h2 className="mb-3 text-lg font-semibold">2. Prestador, día y horario</h2>
               <SelectorHorario
                 negocioId={negocioId}

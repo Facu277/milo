@@ -1,6 +1,13 @@
 import { Timer } from 'lucide-react';
-import { avisoTiempoRestante, formatMinSeg } from '../../lib/reglas';
+import { useEffect, useState } from 'react';
+import { avisoInicioCheckout, avisoTiempoRestante, formatMinSeg, msRestantesBloqueo } from '../../lib/reglas';
 import { useCuentaRegresiva } from '../../lib/useCuentaRegresiva';
+
+/**
+ * Las regiones vivas se llenan un instante después de montarse: si el texto ya está cuando la
+ * región aparece en el DOM, NVDA/JAWS no lo anuncian.
+ */
+export const DEMORA_AVISO_INICIAL_MS = 500;
 
 /** Contador del checkout (15:00 → 00:00) en color de advertencia. */
 export function CuentaRegresiva({
@@ -17,6 +24,14 @@ export function CuentaRegresiva({
   const { restanteMs } = useCuentaRegresiva(bloqueoExpiraEn, desfaseMs, onExpirar);
   const texto = formatMinSeg(restanteMs);
   const critico = restanteMs < 60_000;
+  // null = las regiones vivas todavía no están listas para anunciar.
+  const [avisoInicio, setAvisoInicio] = useState<string | null>(null);
+  useEffect(() => {
+    if (compacto) return;
+    const t = setTimeout(() => setAvisoInicio(avisoInicioCheckout(msRestantesBloqueo(bloqueoExpiraEn, Date.now(), desfaseMs))), DEMORA_AVISO_INICIAL_MS);
+    return () => clearTimeout(t);
+  }, [bloqueoExpiraEn, desfaseMs, compacto]);
+  const listo = avisoInicio !== null;
 
   if (compacto) {
     return (
@@ -36,8 +51,12 @@ export function CuentaRegresiva({
           {texto}
         </p>
         <p className="text-xs">Si no completás el pago antes de que llegue a 00:00, el horario se libera.</p>
+        {/* WCAG 2.2.1: el límite de 15 minutos se anuncia al empezar (polite, no interrumpe el título). */}
+        <p className="sr-only" aria-live="polite" aria-atomic="true" data-testid="aviso-inicio">
+          {avisoInicio}
+        </p>
         <p className="sr-only" aria-live="assertive" aria-atomic="true" data-testid="aviso-tiempo">
-          {avisoTiempoRestante(restanteMs)}
+          {listo ? avisoTiempoRestante(restanteMs) : ''}
         </p>
       </div>
     </div>

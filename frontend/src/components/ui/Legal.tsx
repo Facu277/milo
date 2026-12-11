@@ -1,3 +1,4 @@
+import { ExternalLink } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Checkbox } from './Field';
 
@@ -39,8 +40,9 @@ export function ConsentimientoLey25326({
       etiqueta={
         <>
           Leí y acepto la{' '}
-          <Link to="/politica-de-privacidad" target="_blank" className="font-medium text-secondary-strong underline">
-            Política de Privacidad
+          <Link to="/politica-de-privacidad" target="_blank" rel="noopener noreferrer" className="font-medium text-secondary-strong underline">
+            Política de Privacidad <span className="sr-only">(se abre en una pestaña nueva)</span>
+            <ExternalLink className="ml-0.5 inline size-3.5 align-text-top" aria-hidden />
           </Link>{' '}
           y presto mi consentimiento libre, expreso e informado para el tratamiento de{' '}
           {contexto === 'negocio' ? 'los datos del negocio y de su administrador' : 'mis datos personales'} conforme a la Ley N.º 25.326
