@@ -1,0 +1,31 @@
+# Milo - Infraestructura local (perfil dev)
+# Uso:  docker compose up -d      (lee las variables de .env, ver .env.example)
+#       docker compose down       (detiene, conserva datos)
+#       docker compose down -v    (detiene y BORRA la base: Flyway recrea todo al reiniciar)
+
+name: milo
+
+services:
+  postgres:
+    image: postgres:19-alpine
+    container_name: milo-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-milo}
+      POSTGRES_USER: ${POSTGRES_USER:-milo}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Definí POSTGRES_PASSWORD en .env}
+      TZ: America/Argentina/Buenos_Aires
+      PGTZ: America/Argentina/Buenos_Aires
+    ports:
+      # 5434 en el host para no chocar con otros PostgreSQL locales (5432 servicio Windows, 5433 otro proyecto)
+      - "${POSTGRES_PORT:-5434}:5432"
+    volumes:
+      - milo-pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  milo-pgdata:
