@@ -12,7 +12,10 @@ import java.util.UUID;
 /**
  * Turno para cualquier vista (cliente, empleado, admin). Nunca incluye datos de contacto del
  * cliente (la cartera del ADMIN los expone aparte); un cliente anonimizado se muestra como
- * "Usuario Anonimizado".
+ * "Usuario Anonimizado". Para el personal del negocio (ADMIN / EMPLEADO), en un checkout que
+ * nunca se pagó ({@code PENDIENTE_PAGO}, o {@code CANCELADO} sin {@code metodoPago})
+ * {@code clienteNombre} llega enmascarado (inicial + "***") y {@code clienteId} en {@code null}
+ * (ver {@code TurnoMapper.Vista}).
  *
  * @param esperandoDecisionCliente cancelado por imprevisto del prestador: el cliente debe elegir
  *                                 reprogramar sin cargo o cancelar con reembolso del 100 %

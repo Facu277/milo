@@ -1,5 +1,6 @@
 package com.milo.dto.auth;
 
+import com.milo.dto.comun.Patrones;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -29,7 +30,7 @@ public record RegistroClienteRequest(
                 message = "El teléfono solo admite dígitos, espacios, guiones, paréntesis y un '+' inicial (6 a 30 caracteres).")
         String telefono,
 
-        @Pattern(regexp = "^([0-9]{7,8})?$", message = "El DNI debe tener 7 u 8 dígitos, sin puntos.")
+        @Pattern(regexp = Patrones.DNI_OPCIONAL, message = Patrones.MSG_DNI)
         String dni,
 
         @NotBlank(message = "La contraseña es obligatoria.")
@@ -45,8 +46,11 @@ public record RegistroClienteRequest(
         email = EmailNormalizer.normalizar(email);
     }
 
+    /** Sin datos personales ni secretos (Ley 25.326): puede terminar en logs o mensajes de error. */
     @Override
     public String toString() {
-        return "RegistroClienteRequest[email=" + email + ", password=***, aceptoLey25326=" + aceptoLey25326 + "]";
+        return "RegistroClienteRequest[nombreCompleto=" + (nombreCompleto != null ? "***" : null)
+                + ", email=" + (email != null ? "***" : null) + ", telefono=" + (telefono != null ? "***" : null)
+                + ", dni=" + (dni != null ? "***" : null) + ", password=***, aceptoLey25326=" + aceptoLey25326 + "]";
     }
 }

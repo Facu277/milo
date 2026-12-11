@@ -12,11 +12,13 @@ import com.milo.domain.entity.UsuarioNegocio;
 import com.milo.domain.enums.CanceladoPor;
 import com.milo.domain.enums.EstadoNegocio;
 import com.milo.domain.enums.EstadoTurno;
+import com.milo.domain.enums.RolSistema;
 import com.milo.dto.agenda.SlotDisponibleResponse;
 import com.milo.dto.turno.ReasignacionEmpleadoRequest;
 import com.milo.dto.turno.ReservaRequest;
 import com.milo.dto.turno.TurnoManualRequest;
 import com.milo.dto.turno.TurnoResponse;
+import com.milo.exception.ConflictoException;
 import com.milo.exception.RecursoNoEncontradoException;
 import com.milo.exception.ReglaNegocioException;
 import com.milo.exception.SlotNoDisponibleException;
@@ -119,8 +121,14 @@ public class TurnoService {
     @Transactional
     public TurnoResponse iniciarReserva(ReservaRequest request) {
         UsuarioAutenticado usuario = authContext.usuarioActual();
-        Cliente cliente = clienteRepository.findByIdAndAnonimizadoFalse(usuario.id())
+        // FOR UPDATE del cliente ANTES de contar sus checkouts abiertos: serializa los
+        // iniciarReserva concurrentes del mismo cliente; sin el lock, N requests simultáneas
+        // verían todas el mismo conteo y superarían el máximo. Mismo orden de locks que la
+        // supresión ARCO (cliente primero, después turnos): sin riesgo de deadlock entre ambas.
+        Cliente cliente = clienteRepository.bloquearPorId(usuario.id())
+                .filter(c -> !c.isAnonimizado())
                 .orElseThrow(() -> new RecursoNoEncontradoException("Cliente no encontrado."));
+        verificarLimitePendientes(cliente);
         Negocio negocio = buscarNegocioQueAceptaReservas(request.negocioId());
         Servicio servicio = buscarServicioActivo(negocio, request.servicioId());
         SlotDisponibleResponse slot = resolverSlot(negocio, servicio, request.empleadoId(), request.fecha(),
@@ -135,6 +143,21 @@ public class TurnoService {
                 turno.getCodigoReserva(), negocio.getId(), slot.empleadoId(), turno.getFecha(), turno.getHoraInicio(),
                 turno.getBloqueoExpiraEn());
         return aResponse(turno);
+    }
+
+    /**
+     * Límite blando anti-acaparamiento: sin él un cliente podría bloquear toda una agenda con
+     * checkouts que nunca paga (cada uno retiene el slot 15 min y se puede renovar).
+     *
+     * @throws ConflictoException (409) {@code LIMITE_RESERVAS_PENDIENTES}
+     */
+    private void verificarLimitePendientes(Cliente cliente) {
+        int maximo = reservaProperties.maxPendientesPorCliente();
+        long abiertas = turnoRepository.contarPendientesVigentesDeCliente(cliente.getId(), OffsetDateTime.now(clock));
+        if (abiertas >= maximo) {
+            throw new ConflictoException("LIMITE_RESERVAS_PENDIENTES", "Ya tenés " + abiertas
+                    + " reservas pendientes de pago. Completá el pago o esperá a que venzan antes de iniciar otra.");
+        }
     }
 
     @Transactional(readOnly = true)
@@ -446,8 +469,24 @@ public class TurnoService {
         }
     }
 
+    /**
+     * Respuesta para el usuario autenticado. La {@link TurnoMapper.Vista} se deriva del rol del
+     * JWT en un único lugar, así toda operación que devuelva un turno (agenda, reasignación,
+     * cancelaciones del ADMIN/EMPLEADO en {@link CancelacionService}, pagos) aplica la misma regla.
+     * <b>Fail-closed:</b> solo un principal {@code CLIENTE} recibe la vista
+     * {@link TurnoMapper.Vista#TITULAR}; ADMIN, EMPLEADO o la ausencia de principal reciben
+     * {@link TurnoMapper.Vista#NEGOCIO} (cliente enmascarado en {@code PENDIENTE_PAGO}). Los
+     * endpoints de cliente solo exponen turnos del propio titular ({@code findByIdAndClienteId}).
+     */
     TurnoResponse aResponse(Turno turno) {
-        return TurnoMapper.aResponse(turno, clock.instant(), reservaProperties.politicaReprogramacion());
+        return TurnoMapper.aResponse(turno, clock.instant(), reservaProperties.politicaReprogramacion(), vistaActual());
+    }
+
+    TurnoMapper.Vista vistaActual() {
+        boolean esCliente = authContext.usuarioActualOpcional()
+                .map(u -> u.tieneRol(RolSistema.CLIENTE))
+                .orElse(false);
+        return esCliente ? TurnoMapper.Vista.TITULAR : TurnoMapper.Vista.NEGOCIO;
     }
 
     static RecursoNoEncontradoException turnoNoEncontrado() {

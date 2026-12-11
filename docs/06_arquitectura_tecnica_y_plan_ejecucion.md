@@ -61,7 +61,7 @@ com.milo
 
 ### Paso 1: Infraestructura y Base de Datos
 1. Configurar `docker-compose.yml` con **PostgreSQL 19.0** (`postgres:19-alpine`).
-2. Inicializar proyecto Maven `3.10.3` con Spring Boot `4.2.0` y migraciones Flyway (`V1__init_schema.sql`, `V2__seed_datos_ficticios.sql`).
+2. Inicializar proyecto Maven `3.10.3` con Spring Boot `4.2.0` y migraciones Flyway: esquema en `db/migration/` (`V1__init_schema.sql`, `V3__...`, `V4__...`) y seed de datos ficticios en `db/seed-dev/` (`V2__seed_datos_ficticios.sql`, `V3_1__seed_cbu_empleado_servicio.sql`), cargado **solo en los perfiles `dev` y `test`**. Producción corre con el perfil explícito `prod` (solo `db/migration`, sin datos demo); `MigracionesSinSeedIT` lo verifica.
 
 ### Paso 2: Implementación del Core Backend
 1. Seguridad JWT y control de acceso por rol (`OWNER`, `ADMIN`, `EMPLEADO`, `CLIENTE`).

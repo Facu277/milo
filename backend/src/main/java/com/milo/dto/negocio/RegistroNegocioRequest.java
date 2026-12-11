@@ -70,6 +70,19 @@ public record RegistroNegocioRequest(
         email = EmailNormalizer.normalizar(email);
     }
 
+    /**
+     * Sin datos de contacto, CBU ni secretos: puede terminar en logs o mensajes de error. Los datos
+     * públicos del local (nombre, rubro, dirección) sí se muestran.
+     */
+    @Override
+    public String toString() {
+        return "RegistroNegocioRequest[nombre=" + nombre + ", rubro=" + rubro + ", direccionLocal=" + direccionLocal
+                + ", telefono=" + (telefono != null ? "***" : null) + ", email=" + (email != null ? "***" : null)
+                + ", cantidadEmpleados=" + cantidadEmpleados + ", duracionDefinidaPorAdmin=" + duracionDefinidaPorAdmin
+                + ", cbu=" + (cbu != null ? "***" : null) + ", cbuAlias=" + (cbuAlias != null ? "***" : null)
+                + ", admin=" + admin + ", aceptoLey25326=" + aceptoLey25326 + "]";
+    }
+
     /** Primer ADMIN del negocio (su email debe ser único entre todas las cuentas de Milo). */
     public record AdminNegocio(
             @NotBlank(message = "El nombre completo del administrador es obligatorio.")
@@ -94,7 +107,9 @@ public record RegistroNegocioRequest(
 
         @Override
         public String toString() {
-            return "AdminNegocio[email=" + email + ", password=***]";
+            return "AdminNegocio[nombreCompleto=" + (nombreCompleto != null ? "***" : null)
+                    + ", email=" + (email != null ? "***" : null) + ", telefono=" + (telefono != null ? "***" : null)
+                    + ", password=***]";
         }
     }
 }

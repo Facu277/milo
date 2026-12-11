@@ -1,5 +1,8 @@
-# Perfil dev: PostgreSQL 19 local vía docker-compose + seed de datos ficticios (V2).
+# Perfil dev: PostgreSQL 19 local vía docker-compose + seed de datos ficticios
+# (db/seed-dev: V2 y V3_1, cuentas demo de docs/05). Nunca usar en producción.
 spring:
+  flyway:
+    locations: classpath:db/migration,classpath:db/seed-dev
   jpa:
     show-sql: false
     properties:

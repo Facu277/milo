@@ -67,7 +67,7 @@ class NotificacionSimuladaServiceTest {
     @BeforeEach
     void setUp() {
         service = new NotificacionSimuladaService(provider, notificacionRepository, turnoRepository,
-                new ReservaProperties(15, 48), authContext);
+                new ReservaProperties(15, 48, 3), authContext);
         negocio = Fixtures.negocio(true);
         negocio.setNombre("Estudio Estético Belgrano");
         negocio.setDireccionLocal("Av. Cabildo 2140, Piso 2, CABA, Argentina");
@@ -400,6 +400,29 @@ class NotificacionSimuladaServiceTest {
             assertThat(r.contenido()).hasSize(1);
             assertThat(r.contenido().get(0).turnoId()).isNull();
             assertThat(r.contenido().get(0).codigoReserva()).isNull();
+        }
+
+        @Test
+        void ownerRecibeSoloMetadatosSinDatosDelCliente() {
+            when(authContext.usuarioActual()).thenReturn(new UsuarioAutenticado(UUID.randomUUID(), "owner@milo.app",
+                    RolSistema.OWNER, null));
+            when(notificacionRepository.findTodas(any())).thenReturn(new PageImpl<>(List.of(notificacion())));
+
+            NotificacionResponse n = service.listar(null, null).contenido().get(0);
+
+            assertThat(n.destinatarioEmail()).isEqualTo("j***@gmail.com");
+            assertThat(n.cuerpoHtml()).isNull();
+            assertThat(n.acciones()).isEmpty();
+            assertThat(n.asunto()).isNotNull();
+            assertThat(n.turnoId()).isNotNull();
+        }
+
+        @Test
+        void enmascararEmailCubreCasosBorde() {
+            assertThat(NotificacionSimuladaService.enmascararEmail(null)).isNull();
+            assertThat(NotificacionSimuladaService.enmascararEmail("sin-arroba")).isEqualTo("***");
+            assertThat(NotificacionSimuladaService.enmascararEmail("@dominio.com")).isEqualTo("***");
+            assertThat(NotificacionSimuladaService.enmascararEmail("a@b.com")).isEqualTo("a***@b.com");
         }
 
         @Test

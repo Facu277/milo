@@ -66,7 +66,26 @@ class GlobalExceptionHandlerTest {
                 Arguments.of(new RecursoNoEncontradoException("x"), HttpStatus.NOT_FOUND,
                         RecursoNoEncontradoException.CODIGO),
                 Arguments.of(new ReglaNegocioException("REGLA_48_HS", "x"), HttpStatus.UNPROCESSABLE_CONTENT,
-                        "REGLA_48_HS"));
+                        "REGLA_48_HS"),
+                Arguments.of(new PasswordActualIncorrectaException(), HttpStatus.FORBIDDEN,
+                        PasswordActualIncorrectaException.CODIGO),
+                Arguments.of(new DemasiadosIntentosException(30), HttpStatus.TOO_MANY_REQUESTS,
+                        DemasiadosIntentosException.CODIGO));
+    }
+
+    @Test
+    void elDemasiadosIntentosAgregaRetryAfter() {
+        ResponseEntity<ProblemDetail> resp = handler.handleMiloException(new DemasiadosIntentosException(37));
+
+        assertProblema(resp, HttpStatus.TOO_MANY_REQUESTS, DemasiadosIntentosException.CODIGO);
+        assertThat(resp.getHeaders().getFirst(HttpHeaders.RETRY_AFTER)).isEqualTo("37");
+    }
+
+    @Test
+    void otrasExcepcionesDeDominioNoLlevanRetryAfter() {
+        ResponseEntity<ProblemDetail> resp = handler.handleMiloException(new PasswordActualIncorrectaException());
+
+        assertThat(resp.getHeaders().getFirst(HttpHeaders.RETRY_AFTER)).isNull();
     }
 
     @ParameterizedTest

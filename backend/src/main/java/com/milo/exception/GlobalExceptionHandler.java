@@ -71,7 +71,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             log.debug("Excepción de dominio {} ({}): {}", ex.getCodigo(), ex.getStatus().value(), ex.getMessage());
         }
         ProblemDetail pd = problema(ex.getStatus(), ex.getTitulo(), ex.getMessage(), ex.getCodigo());
-        return ResponseEntity.status(ex.getStatus()).body(pd);
+        ResponseEntity.BodyBuilder respuesta = ResponseEntity.status(ex.getStatus());
+        if (ex instanceof DemasiadosIntentosException demasiados) {
+            // 429 del filtro de intentos o del login por email: RFC 9110 §10.2.3.
+            respuesta.header(HttpHeaders.RETRY_AFTER, Long.toString(demasiados.getReintentarEnSegundos()));
+        }
+        return respuesta.body(pd);
     }
 
     // ------------------------------------------------------------------

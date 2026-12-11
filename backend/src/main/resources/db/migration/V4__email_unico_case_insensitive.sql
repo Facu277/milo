@@ -14,6 +14,8 @@
 --
 -- Precondición verificada antes de crear esta migración: todos los emails
 -- existentes ya están en minúsculas y no hay duplicados por lower(email).
+-- Solo esquema (sin datos): aplica igual sobre la base vacía de producción
+-- (V1 -> V3 -> V4) y sobre el seed de dev/test (V1 -> V2 -> V3 -> V3.1 -> V4).
 -- =============================================================================
 
 -- owners -----------------------------------------------------------------------

@@ -242,6 +242,11 @@ public interface TurnoRepository extends JpaRepository<Turno, UUID> {
 
     long countByClienteId(UUID clienteId);
 
+    /** Checkouts abiertos del cliente: {@code PENDIENTE_PAGO} cuyo bloqueo sigue vigente ({@code >= ahora}). */
+    @Query("select count(t) from Turno t where t.cliente.id = :clienteId and t.estado = " + ESTADO
+            + "PENDIENTE_PAGO and t.bloqueoExpiraEn >= :ahora")
+    long contarPendientesVigentesDeCliente(@Param("clienteId") UUID clienteId, @Param("ahora") OffsetDateTime ahora);
+
     /**
      * Supresión ARCO: el nombre del comprobante de transferencia lo eligió el cliente al subirlo
      * y puede contener datos personales; se reemplaza por uno neutro conservando que existió.
@@ -252,4 +257,29 @@ public interface TurnoRepository extends JpaRepository<Turno, UUID> {
     @Query("update Turno t set t.comprobanteUrl = concat(:prefijo, t.codigoReserva, '/comprobante-suprimido') "
             + "where t.cliente.id = :clienteId and t.comprobanteUrl is not null")
     int disociarComprobantesDeCliente(@Param("clienteId") UUID clienteId, @Param("prefijo") String prefijo);
+
+    /**
+     * Supresión ARCO: reemplaza por {@code :neutro} el motivo de cancelación de los turnos que
+     * canceló el propio cliente ({@code canceladoPor = CLIENTE}) cuando el texto NO es uno de los
+     * generados por el sistema ({@code :textosSistema}). Esos textos fijos no contienen datos
+     * personales y se conservan como contexto contable (p. ej. "importe retenido").
+     *
+     * @return cantidad de turnos actualizados
+     */
+    @Modifying(flushAutomatically = true)
+    @Query("update Turno t set t.motivoCancelacion = :neutro "
+            + "where t.cliente.id = :clienteId and t.canceladoPor = " + CANCELADO_POR + "CLIENTE "
+            + "and t.motivoCancelacion is not null and t.motivoCancelacion not in :textosSistema")
+    int disociarMotivosEscritosPorCliente(@Param("clienteId") UUID clienteId, @Param("neutro") String neutro,
+            @Param("textosSistema") Collection<String> textosSistema);
+
+    /**
+     * Supresión ARCO: turnos del cliente con un motivo de cancelación redactado por el personal
+     * del negocio ({@code EMPLEADO} / {@code ADMIN}). El servicio quita de ese texto los
+     * identificadores literales del titular sin borrar el motivo (lo exige
+     * {@code ck_turnos_motivo_empleado} y justifica el reembolso).
+     */
+    @Query("select t from Turno t where t.cliente.id = :clienteId and t.motivoCancelacion is not null "
+            + "and t.canceladoPor in (" + CANCELADO_POR + "EMPLEADO, " + CANCELADO_POR + "ADMIN)")
+    List<Turno> findConMotivoDelNegocioDeCliente(@Param("clienteId") UUID clienteId);
 }

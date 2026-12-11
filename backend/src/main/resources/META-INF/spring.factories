@@ -1,0 +1,3 @@
+# Validaciones fail-closed de configuración antes de crear los beans (seed demo fuera de dev/test,
+# JWT_SECRET y contraseña de BD de ejemplo). Ver com.milo.config.GuardiaArranque.
+org.springframework.context.ApplicationContextInitializer=com.milo.config.GuardiaArranque
