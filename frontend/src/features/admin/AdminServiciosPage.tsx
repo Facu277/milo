@@ -1,5 +1,5 @@
 import { Pencil, Plus, Power, PowerOff, Trash2 } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { useAdminServicios, useBajaServicio, useCambiarActivoServicio, useGuardarServicio, useNegocioConfig } from '../../api/admin';
 import { aApiError } from '../../api/errors';
 import type { Servicio } from '../../api/types';
@@ -10,7 +10,9 @@ import { Card, PageHeader } from '../../components/ui/Card';
 import { ErrorAlert, EstadoConsulta, Vacio } from '../../components/ui/Estados';
 import { Input, Textarea } from '../../components/ui/Field';
 import { Modal } from '../../components/ui/Modal';
-import { formatARS } from '../../lib/format';
+import { formatARS, montoParaTransferir, parsearMontoArs } from '../../lib/format';
+import { useEnfocarPrimerError } from '../../lib/useEnfocarPrimerError';
+import { hayErrores, validarServicio } from './validacion';
 
 export function AdminServiciosPage() {
   const servicios = useAdminServicios();
@@ -51,7 +53,7 @@ export function AdminServiciosPage() {
                   <tr key={s.id}>
                     <td className="px-4 py-3">
                       <p className="font-medium">{s.nombre}</p>
-                      <p className="text-xs text-primary/60">{s.especializacion ?? '—'}</p>
+                      <p className="text-xs text-primary/70">{s.especializacion ?? '—'}</p>
                     </td>
                     <td className="text-right font-semibold tabular-nums">{formatARS(s.montoArs)}</td>
                     <td className="text-right">{s.duracionMinutos ? `${s.duracionMinutos} min` : 'Flexible'}</td>
@@ -115,14 +117,26 @@ function ServicioModal({ servicio, duracionFija, onCerrar }: { servicio: Servici
     nombre: servicio?.nombre ?? '',
     descripcion: servicio?.descripcion ?? '',
     especializacion: servicio?.especializacion ?? '',
-    montoArs: servicio ? String(servicio.montoArs) : '',
+    // El backend manda "16500.00": se muestra en formato argentino ("16500,00").
+    montoArs: servicio ? montoParaTransferir(servicio.montoArs) : '',
     duracionMinutos: servicio?.duracionMinutos ? String(servicio.duracionMinutos) : '',
   });
+  const [errores, setErrores] = useState<ReturnType<typeof validarServicio>>({});
+  const [intentoFallido, setIntentoFallido] = useState(0);
+  const contenedor = useRef<HTMLFormElement>(null);
+  useEnfocarPrimerError(contenedor, intentoFallido);
   const e = guardar.error ? aApiError(guardar.error) : null;
   const set = (c: keyof typeof form) => (ev: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm((f) => ({ ...f, [c]: ev.target.value }));
+  const monto = parsearMontoArs(form.montoArs);
 
   const submit = (ev?: FormEvent) => {
     ev?.preventDefault();
+    const validacion = validarServicio(form, duracionFija);
+    setErrores(validacion);
+    if (hayErrores(validacion) || monto === null) {
+      setIntentoFallido((n) => n + 1);
+      return;
+    }
     guardar.mutate(
       {
         ...(servicio ? { id: servicio.id } : {}),
@@ -130,8 +144,8 @@ function ServicioModal({ servicio, duracionFija, onCerrar }: { servicio: Servici
           nombre: form.nombre.trim(),
           descripcion: form.descripcion.trim() || null,
           especializacion: form.especializacion.trim() || null,
-          montoArs: Number(form.montoArs.replace(',', '.')),
-          duracionMinutos: form.duracionMinutos ? Number(form.duracionMinutos) : null,
+          montoArs: monto,
+          duracionMinutos: form.duracionMinutos.trim() ? Number(form.duracionMinutos) : null,
         },
       },
       { onSuccess: onCerrar },
@@ -154,20 +168,29 @@ function ServicioModal({ servicio, duracionFija, onCerrar }: { servicio: Servici
         </>
       }
     >
-      <form onSubmit={submit} className="space-y-4" noValidate>
-        <Input etiqueta="Nombre" required value={form.nombre} onChange={set('nombre')} error={e?.errorDe('nombre')} maxLength={150} />
-        <Input etiqueta="Especialización" value={form.especializacion} onChange={set('especializacion')} error={e?.errorDe('especializacion')} />
+      <form ref={contenedor} onSubmit={submit} className="space-y-4" noValidate>
+        <Input etiqueta="Nombre" required value={form.nombre} onChange={set('nombre')} error={errores.nombre ?? e?.errorDe('nombre')} maxLength={150} />
+        <Input etiqueta="Especialización" value={form.especializacion} onChange={set('especializacion')} error={e?.errorDe('especializacion')} maxLength={150} />
         <Textarea etiqueta="Descripción" value={form.descripcion} onChange={set('descripcion')} error={e?.errorDe('descripcion')} maxLength={2000} />
-        <Input etiqueta="Monto (ARS)" required inputMode="decimal" value={form.montoArs} onChange={set('montoArs')} error={e?.errorDe('montoArs')} ayuda={form.montoArs ? `Se muestra como ${formatARS(form.montoArs.replace(',', '.'))}` : 'Ej.: 15000'} />
+        <Input
+          etiqueta="Monto (ARS)"
+          required
+          inputMode="decimal"
+          value={form.montoArs}
+          onChange={set('montoArs')}
+          error={errores.montoArs ?? e?.errorDe('montoArs')}
+          ayuda={monto !== null ? `Se muestra como ${formatARS(monto)}` : 'Ej.: 15.000 o 15.000,50'}
+        />
         <Input
           etiqueta="Duración (minutos)"
           type="number"
           min={1}
           max={720}
+          step={1}
           required={duracionFija}
           value={form.duracionMinutos}
           onChange={set('duracionMinutos')}
-          error={e?.errorDe('duracionMinutos')}
+          error={errores.duracionMinutos ?? e?.errorDe('duracionMinutos')}
           ayuda={duracionFija ? 'Obligatoria: tu negocio usa duración fija por servicio.' : 'Opcional: la duración la define cada empleado.'}
         />
         {e && !e.errores.length && <Alert tipo="peligro">{e.message}</Alert>}

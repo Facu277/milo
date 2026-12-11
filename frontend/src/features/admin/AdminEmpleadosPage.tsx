@@ -1,5 +1,5 @@
 import { ListChecks, Pencil, Power, PowerOff, UserPlus } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import {
   useActualizarEmpleado,
   useAdminEmpleados,
@@ -18,6 +18,8 @@ import { Card, PageHeader } from '../../components/ui/Card';
 import { Cargando, ErrorAlert, EstadoConsulta, Vacio } from '../../components/ui/Estados';
 import { Checkbox, Input, Select } from '../../components/ui/Field';
 import { Modal } from '../../components/ui/Modal';
+import { useEnfocarPrimerError } from '../../lib/useEnfocarPrimerError';
+import { hayErrores, validarEmpleado } from './validacion';
 
 export function AdminEmpleadosPage() {
   const empleados = useAdminEmpleados();
@@ -48,11 +50,11 @@ export function AdminEmpleadosPage() {
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="font-semibold">{e.nombreCompleto}</p>
-                      <p className="truncate text-xs text-primary/60">
+                      <p className="truncate text-xs text-primary/70">
                         {e.email}
                         {e.telefono ? ` · ${e.telefono}` : ''}
                       </p>
-                      <p className="text-xs text-primary/60">{e.especializacion ?? 'Sin especialización'}</p>
+                      <p className="text-xs text-primary/70">{e.especializacion ?? 'Sin especialización'}</p>
                     </div>
                     <div className="flex shrink-0 gap-1">
                       <Badge tono={e.rol === 'ADMIN' ? 'primario' : 'neutro'}>{e.rol === 'ADMIN' ? 'Admin' : 'Empleado'}</Badge>
@@ -116,10 +118,21 @@ function EmpleadoModal({ empleado, onCerrar }: { empleado: Empleado | null; onCe
     rol: (empleado?.rol === 'ADMIN' ? 'ADMIN' : 'EMPLEADO') as 'ADMIN' | 'EMPLEADO',
     especializacion: empleado?.especializacion ?? '',
   });
+  const [errores, setErrores] = useState<ReturnType<typeof validarEmpleado>>({});
+  const [intentoFallido, setIntentoFallido] = useState(0);
+  const contenedor = useRef<HTMLFormElement>(null);
+  useEnfocarPrimerError(contenedor, intentoFallido);
   const e = mut.error ? aApiError(mut.error) : null;
   const set = (c: keyof typeof form) => (ev: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm((f) => ({ ...f, [c]: ev.target.value }));
 
-  const guardar = () => {
+  const guardar = (ev?: FormEvent) => {
+    ev?.preventDefault();
+    const validacion = validarEmpleado(form, !empleado);
+    setErrores(validacion);
+    if (hayErrores(validacion)) {
+      setIntentoFallido((n) => n + 1);
+      return;
+    }
     const comunes = {
       nombreCompleto: form.nombreCompleto.trim(),
       telefono: form.telefono.trim() || null,
@@ -143,26 +156,29 @@ function EmpleadoModal({ empleado, onCerrar }: { empleado: Empleado | null; onCe
           <Button variante="secundario" onClick={onCerrar}>
             Cancelar
           </Button>
-          <Button cargando={mut.isPending} onClick={guardar}>
+          <Button cargando={mut.isPending} onClick={() => guardar()}>
             Guardar
           </Button>
         </>
       }
     >
-      <Input etiqueta="Nombre completo" required value={form.nombreCompleto} onChange={set('nombreCompleto')} error={e?.errorDe('nombreCompleto')} />
-      {!empleado && (
-        <>
-          <Input etiqueta="Email de acceso" type="email" required value={form.email} onChange={set('email')} error={e?.errorDe('email')} />
-          <Input etiqueta="Contraseña inicial" type="password" autoComplete="new-password" required value={form.password} onChange={set('password')} error={e?.errorDe('password')} ayuda="Entre 8 y 72 caracteres. Compartila por un canal seguro." />
-        </>
-      )}
-      <Input etiqueta="Teléfono" type="tel" value={form.telefono} onChange={set('telefono')} error={e?.errorDe('telefono')} />
-      <Select etiqueta="Rol" value={form.rol} onChange={set('rol')} error={e?.errorDe('rol')}>
-        <option value="EMPLEADO">Empleado (prestador)</option>
-        <option value="ADMIN">Admin</option>
-      </Select>
-      <Input etiqueta="Especialización" value={form.especializacion} onChange={set('especializacion')} error={e?.errorDe('especializacion')} />
-      {e && !e.errores.length && <Alert tipo="peligro">{e.message}</Alert>}
+      <form ref={contenedor} onSubmit={guardar} className="space-y-4" noValidate>
+        <Input etiqueta="Nombre completo" required value={form.nombreCompleto} onChange={set('nombreCompleto')} error={errores.nombreCompleto ?? e?.errorDe('nombreCompleto')} maxLength={150} />
+        {!empleado && (
+          <>
+            <Input etiqueta="Email de acceso" type="email" required value={form.email} onChange={set('email')} error={errores.email ?? e?.errorDe('email')} />
+            <Input etiqueta="Contraseña inicial" type="password" autoComplete="new-password" required value={form.password} onChange={set('password')} error={errores.password ?? e?.errorDe('password')} ayuda="Entre 8 y 72 caracteres. Compartila por un canal seguro." />
+          </>
+        )}
+        <Input etiqueta="Teléfono" type="tel" value={form.telefono} onChange={set('telefono')} error={errores.telefono ?? e?.errorDe('telefono')} />
+        <Select etiqueta="Rol" value={form.rol} onChange={set('rol')} error={e?.errorDe('rol')}>
+          <option value="EMPLEADO">Empleado (prestador)</option>
+          <option value="ADMIN">Admin</option>
+        </Select>
+        <Input etiqueta="Especialización" value={form.especializacion} onChange={set('especializacion')} error={e?.errorDe('especializacion')} maxLength={150} />
+        {e && !e.errores.length && <Alert tipo="peligro">{e.message}</Alert>}
+        <button type="submit" className="hidden" aria-hidden tabIndex={-1} />
+      </form>
     </Modal>
   );
 }

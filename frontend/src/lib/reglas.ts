@@ -99,3 +99,15 @@ const RUTA_ACCION_VALIDA = /^\/mis-turnos\/[0-9a-fA-F-]{36}(\/(reprogramar|cance
 export function esRutaDeAccionValida(ruta: string | null | undefined): ruta is string {
   return typeof ruta === 'string' && RUTA_ACCION_VALIDA.test(ruta);
 }
+
+/**
+ * Aviso para lectores de pantalla: el role="timer" no se anuncia solo (aria-live off implícito),
+ * así que una región aparte avisa al cruzar los umbrales de 5 y 1 minuto. El texto cambia solo
+ * en esos umbrales, de modo que no se interrumpe al usuario cada segundo.
+ */
+export function avisoTiempoRestante(restanteMs: number): string {
+  if (restanteMs <= 0) return 'Se venció el tiempo para pagar.';
+  if (restanteMs <= 60_000) return 'Queda menos de 1 minuto para completar el pago. Si no pagás, el horario se libera.';
+  if (restanteMs <= 5 * 60_000) return 'Quedan menos de 5 minutos para completar el pago.';
+  return '';
+}

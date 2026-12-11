@@ -60,7 +60,7 @@ export function OwnerNegocioDetallePage() {
                     <li key={e.id} className="flex items-center justify-between gap-2 py-2">
                       <span>
                         <span className="font-medium">{e.nombreCompleto}</span>
-                        <span className="block text-xs text-primary/60">{e.email} · {e.especializacion ?? 'sin especialización'}</span>
+                        <span className="block text-xs text-primary/70">{e.email} · {e.especializacion ?? 'sin especialización'}</span>
                       </span>
                       <span className="flex gap-1">
                         <Badge>{e.rol}</Badge>
@@ -77,7 +77,7 @@ export function OwnerNegocioDetallePage() {
                     <li key={s.id} className="flex items-center justify-between gap-2 py-2">
                       <span>
                         <span className="font-medium">{s.nombre}</span>
-                        <span className="block text-xs text-primary/60">{s.duracionMinutos ? `${s.duracionMinutos} min` : 'Duración flexible'}</span>
+                        <span className="block text-xs text-primary/70">{s.duracionMinutos ? `${s.duracionMinutos} min` : 'Duración flexible'}</span>
                       </span>
                       <span className="flex items-center gap-2">
                         <span className="font-semibold">{formatARS(s.montoArs)}</span>

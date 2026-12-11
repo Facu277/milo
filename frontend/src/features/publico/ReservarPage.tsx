@@ -82,7 +82,7 @@ export function ReservarPage() {
       )}
       <Card>
         <h1 className="text-2xl font-bold">{n.nombre}</h1>
-        <p className="text-sm text-primary/60">{n.rubro}</p>
+        <p className="text-sm text-primary/70">{n.rubro}</p>
         {n.descripcion && <p className="mt-2 text-sm">{n.descripcion}</p>}
         <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm">
           <p className="flex items-center gap-1.5">
@@ -127,7 +127,7 @@ export function ReservarPage() {
                         <span className="font-semibold">{s.nombre}</span>
                         <span className="shrink-0 font-bold">{formatARS(s.montoArs)}</span>
                       </span>
-                      {s.especializacion && <span className="block text-xs text-primary/60">{s.especializacion}</span>}
+                      {s.especializacion && <span className="block text-xs text-primary/70">{s.especializacion}</span>}
                       {s.descripcion && <span className="mt-1 block text-sm text-primary/80">{s.descripcion}</span>}
                       <span className="mt-2 flex items-center gap-1 text-xs text-primary/70">
                         <Clock className="size-3.5" aria-hidden />
@@ -164,23 +164,23 @@ export function ReservarPage() {
             </h2>
             <dl className="mt-3 space-y-2 text-sm">
               <div>
-                <dt className="text-primary/60">Servicio</dt>
+                <dt className="text-primary/70">Servicio</dt>
                 <dd className="font-medium">{servicio?.nombre ?? '—'}</dd>
               </div>
               <div>
-                <dt className="text-primary/60">Prestador</dt>
+                <dt className="text-primary/70">Prestador</dt>
                 <dd className="font-medium">{empleadoId ? (prestador?.nombreCompleto ?? '—') : 'Cualquiera disponible'}</dd>
               </div>
               <div>
-                <dt className="text-primary/60">Día y hora</dt>
+                <dt className="text-primary/70">Día y hora</dt>
                 <dd className="font-medium">{fecha && hora ? `${capitalizar(formatFechaLarga(fecha))} · ${formatHora(hora)} hs` : '—'}</dd>
               </div>
               <div>
-                <dt className="text-primary/60">Lugar</dt>
+                <dt className="text-primary/70">Lugar</dt>
                 <dd className="font-medium">{n.direccionLocal}</dd>
               </div>
               <div className="border-t border-primary/10 pt-2">
-                <dt className="text-primary/60">Total a pagar</dt>
+                <dt className="text-primary/70">Total a pagar</dt>
                 <dd className="text-xl font-bold">{servicio ? formatARS(servicio.montoArs) : '—'}</dd>
               </div>
             </dl>

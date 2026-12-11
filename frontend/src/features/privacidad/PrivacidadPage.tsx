@@ -84,10 +84,10 @@ function SeccionAcceso({ datos }: { datos: ExportacionDatos }) {
           {datos.negociosVinculados.map((v) => (
             <li key={v.negocioId} className="p-3 text-sm">
               <p className="font-medium">{v.negocioNombre}</p>
-              <p className="text-xs text-primary/60">Primer turno: {formatFechaHora(v.primerTurnoAt)}</p>
+              <p className="text-xs text-primary/70">Primer turno: {formatFechaHora(v.primerTurnoAt)}</p>
               <p className="mt-1">
-                <span className="text-primary/60">Notas internas: </span>
-                {v.notasInternas ? <span className="whitespace-pre-wrap">{v.notasInternas}</span> : <em className="text-primary/60">sin notas</em>}
+                <span className="text-primary/70">Notas internas: </span>
+                {v.notasInternas ? <span className="whitespace-pre-wrap">{v.notasInternas}</span> : <em className="text-primary/70">sin notas</em>}
               </p>
             </li>
           ))}
@@ -110,7 +110,7 @@ function SeccionAcceso({ datos }: { datos: ExportacionDatos }) {
 function Dato({ etiqueta, valor }: { etiqueta: string; valor: string }) {
   return (
     <div>
-      <dt className="text-primary/60">{etiqueta}</dt>
+      <dt className="text-primary/70">{etiqueta}</dt>
       <dd className="font-medium break-words">{valor}</dd>
     </div>
   );

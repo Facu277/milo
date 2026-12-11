@@ -25,6 +25,30 @@ export function montoParaTransferir(monto: Monto | null | undefined): string {
   return Number.isFinite(n) ? n.toFixed(2).replace('.', ',') : '';
 }
 
+/**
+ * Monto tipeado por una persona en formato argentino → número, o {@code null} si no es válido.
+ * El punto es separador de miles y la coma, decimal: {@code "15.000" → 15000},
+ * {@code "15.000,50" → 15000.5}, {@code "1500,5" → 1500.5}. Por compatibilidad se acepta el
+ * punto como decimal cuando no puede ser de miles ({@code "15000.50" → 15000.5}).
+ */
+export function parsearMontoArs(texto: string): number | null {
+  const limpio = texto.trim().replace(/^\$\s*/, '').replace(/\s/g, '');
+  if (!limpio) return null;
+  let normalizado: string;
+  if (limpio.includes(',')) {
+    if (!/^\d{1,3}(\.\d{3})*(,\d+)?$|^\d+(,\d+)?$/.test(limpio)) return null;
+    normalizado = limpio.replace(/\./g, '').replace(',', '.');
+  } else if (/^\d{1,3}(\.\d{3})+$/.test(limpio)) {
+    normalizado = limpio.replace(/\./g, '');
+  } else if (/^\d+(\.\d+)?$/.test(limpio)) {
+    normalizado = limpio;
+  } else {
+    return null;
+  }
+  const n = Number(normalizado);
+  return Number.isFinite(n) ? n : null;
+}
+
 /** "11:00:00" → "11:00". */
 export function formatHora(hora: string | null | undefined): string {
   return hora ? hora.slice(0, 5) : '—';

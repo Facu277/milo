@@ -62,10 +62,10 @@ export function EmpleadoAgendaPage() {
                           <p>
                             Cliente: <ClienteTurno turno={t} />
                           </p>
-                          <p className="flex items-center gap-1 text-xs text-primary/60">
+                          <p className="flex items-center gap-1 text-xs text-primary/70">
                             <MapPin className="size-3.5" aria-hidden /> {t.lugar} · {formatARS(t.montoArs)} · {t.codigoReserva}
                           </p>
-                          {t.motivoCancelacion && <p className="text-xs text-primary/60">Motivo: {t.motivoCancelacion}</p>}
+                          {t.motivoCancelacion && <p className="text-xs text-primary/70">Motivo: {t.motivoCancelacion}</p>}
                           {t.esperandoDecisionCliente && <p className="text-xs font-medium text-warning-strong">Cancelado por imprevisto: el cliente está eligiendo reprogramar o reembolso.</p>}
                         </div>
                         <div className="flex flex-wrap items-center gap-2">

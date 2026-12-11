@@ -94,7 +94,7 @@ export function AdminTurnosPage() {
                   <tr key={t.id} className="align-top">
                     <td className="px-4 py-3">
                       <p className="font-medium">{formatFechaCorta(t.fecha)}</p>
-                      <p className="text-xs text-primary/60">
+                      <p className="text-xs text-primary/70">
                         {formatHora(t.horaInicio)}–{formatHora(t.horaFin)} · {t.codigoReserva}
                       </p>
                     </td>
@@ -106,11 +106,11 @@ export function AdminTurnosPage() {
                     <td className="py-3">
                       <EstadoTurnoBadge estado={t.estado} esperandoDecision={t.esperandoDecisionCliente} />
                       {t.esperandoDecisionCliente && <p className="mt-1 text-xs text-warning-strong">El cliente elige: reprogramar sin cargo o reembolso del 100 %</p>}
-                      {t.estado === 'CANCELADO' && <p className="mt-1 text-xs text-primary/60">{t.reembolsado ? 'Reembolsado' : 'Sin reembolso'}</p>}
+                      {t.estado === 'CANCELADO' && <p className="mt-1 text-xs text-primary/70">{t.reembolsado ? 'Reembolsado' : 'Sin reembolso'}</p>}
                     </td>
                     <td className="py-3 text-right tabular-nums">
                       {formatARS(t.montoArs)}
-                      {t.metodoPago && <p className="text-xs text-primary/60">{ETIQUETA_METODO_PAGO[t.metodoPago]}</p>}
+                      {t.metodoPago && <p className="text-xs text-primary/70">{ETIQUETA_METODO_PAGO[t.metodoPago]}</p>}
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap justify-end gap-1">

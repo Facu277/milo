@@ -1,7 +1,7 @@
 import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 
 const CONTROL =
-  'mt-1 block w-full rounded-lg border border-primary/25 bg-white px-3 py-2 text-sm text-primary placeholder:text-primary/40 focus:border-secondary-strong focus:outline-none focus:ring-2 focus:ring-secondary/40 disabled:bg-primary/5 aria-[invalid=true]:border-danger';
+  'mt-1 block w-full rounded-lg border border-primary/25 bg-white px-3 py-2 text-sm text-primary placeholder:text-primary/70 focus:border-secondary-strong focus:outline-none focus:ring-2 focus:ring-secondary/40 disabled:bg-primary/5 aria-[invalid=true]:border-danger';
 
 interface Base {
   etiqueta: ReactNode;
@@ -18,7 +18,7 @@ function Envoltorio({ id, etiqueta, ayuda, error, requerido, children }: Base & 
       </label>
       {children}
       {ayuda && !error && (
-        <p id={`${id}-ayuda`} className="mt-1 text-xs text-primary/60">
+        <p id={`${id}-ayuda`} className="mt-1 text-xs text-primary/70">
           {ayuda}
         </p>
       )}

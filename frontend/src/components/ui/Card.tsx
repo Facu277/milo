@@ -25,9 +25,9 @@ export function Stat({ etiqueta, valor, detalle, icono }: { etiqueta: string; va
     <Card className="flex items-start gap-3">
       {icono && <div className="rounded-lg bg-primary/5 p-2 text-primary">{icono}</div>}
       <div className="min-w-0">
-        <p className="text-xs font-medium uppercase tracking-wide text-primary/60">{etiqueta}</p>
+        <p className="text-xs font-medium uppercase tracking-wide text-primary/70">{etiqueta}</p>
         <p className="mt-1 text-2xl font-bold text-primary">{valor}</p>
-        {detalle && <p className="mt-0.5 text-xs text-primary/60">{detalle}</p>}
+        {detalle && <p className="mt-0.5 text-xs text-primary/70">{detalle}</p>}
       </div>
     </Card>
   );

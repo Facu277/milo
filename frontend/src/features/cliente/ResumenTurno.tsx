@@ -45,7 +45,7 @@ export function ResumenTurno({ turno, titulo = 'Detalle del turno' }: { turno: T
 function Fila({ etiqueta, children }: { etiqueta: string; children: React.ReactNode }) {
   return (
     <div className="grid grid-cols-[7rem_1fr] gap-2">
-      <dt className="text-primary/60">{etiqueta}</dt>
+      <dt className="text-primary/70">{etiqueta}</dt>
       <dd className="font-medium">{children}</dd>
     </div>
   );
