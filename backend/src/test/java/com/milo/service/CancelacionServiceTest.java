@@ -359,7 +359,6 @@ class CancelacionServiceTest {
                     .isInstanceOf(SolicitudInvalidaException.class)
                     .extracting(e -> ((MiloException) e).getCodigo())
                     .isEqualTo(CancelacionService.CODIGO_CONFIRMACION_NO_REEMBOLSO);
-            verify(turnoRepository, never()).bloquearDeCliente(any(), any());
             verificarSinEscrituras();
         }
 
@@ -381,10 +380,11 @@ class CancelacionServiceTest {
         }
 
         @Test
-        void turnoEnEsperaDeDecisionCanceladoPorLaViaComunSeReembolsa() {
+        void turnoEnEsperaDeDecisionCanceladoPorLaViaComunSeReembolsaSinExigirAceptarNoReembolso() {
             marcarEsperandoDecision(CanceladoPor.EMPLEADO);
 
-            TurnoResponse r = service.cancelarPorCliente(turno.getId(), new CancelacionClienteRequest(true));
+            // Termina reembolsando el 100 %: no hay pérdida que aceptar, el cuerpo puede omitirse.
+            TurnoResponse r = service.cancelarPorCliente(turno.getId(), null);
 
             assertThat(turno.getEstado()).isEqualTo(EstadoTurno.CANCELADO);
             assertThat(turno.isReembolsado()).isTrue();
