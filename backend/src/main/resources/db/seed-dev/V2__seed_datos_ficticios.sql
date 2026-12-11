@@ -1,19 +1,22 @@
 -- =====================================================================
--- V2__seed_datos_ficticios.sql
--- Dataset ficticio del MVP (docs/05). Determinista:
+-- V2__seed_datos_ficticios.sql   (db/seed-dev: SOLO perfiles dev y test)
+-- Dataset ficticio del MVP (docs/05). Esta carpeta solo está en
+-- spring.flyway.locations de application-dev.yml y application-test.yml;
+-- en producción (perfil prod) no existe la versión 2 y Flyway salta de V1 a V3.
+-- Determinista:
 --   * UUIDs fijos con prefijo por tabla:
 --       0000... owners | 1000... negocios | 2000... usuarios_negocio
 --       3000... clientes | 4000... servicios | 5000... agendas | 6000... turnos
 --   * Fechas relativas a la hora local de Argentina, calculadas en el
 --     momento en que Flyway aplica esta migración (se aplica UNA sola vez:
 --     para "refrescar" hoy/mañana/48 hs hay que recrear la base).
---   * Contraseñas: hashes BCrypt reales (cost 10, $2a$) de las contraseñas
---     demo de docs/05. Nunca texto plano.
+--   * Contraseñas: hashes BCrypt reales (cost 10, $2a$) de las cuentas
+--     demo documentadas en docs/05 §1. Ni texto plano ni en comentarios.
 -- Todos los teléfonos, DNIs, CBU/alias y claves son ficticios.
 -- =====================================================================
 
 -- ---------------------------------------------------------------------
--- Owner de la plataforma. Contraseña demo: MiloOwner2026!
+-- Owner de la plataforma (credencial demo: docs/05 §1).
 -- ---------------------------------------------------------------------
 INSERT INTO owners (id, nombre, email, password_hash, rol) VALUES
     ('00000000-0000-0000-0000-000000000001', 'Martín Valenzuela', 'owner@milo.app',
@@ -47,9 +50,9 @@ INSERT INTO negocios (id, nombre, rubro, descripcion, direccion_local, telefono,
      NULL, NULL, now() - interval '30 days');
 
 -- ---------------------------------------------------------------------
--- Usuarios de negocio (ADMIN / EMPLEADO).
---   Admin123!    -> Lucía, Diego, Valeria
---   Empleado123! -> Sofía, Camila, Lucas
+-- Usuarios de negocio (ADMIN / EMPLEADO). Credenciales demo: docs/05 §1.
+--   ADMIN    -> Lucía, Diego, Valeria
+--   EMPLEADO -> Sofía, Camila, Lucas
 -- Diego es ADMIN y también presta servicios (docs/01 §2.2).
 -- ---------------------------------------------------------------------
 INSERT INTO usuarios_negocio (id, negocio_id, nombre_completo, email, telefono, password_hash,
@@ -78,7 +81,7 @@ INSERT INTO usuarios_negocio (id, negocio_id, nombre_completo, email, telefono, 
      '$2a$10$9Vt2cAhU9mrTXN3fflsyVO016fVa679SFdwMDgwNu1sew1RkcRHKK', 'ADMIN', NULL, true);
 
 -- ---------------------------------------------------------------------
--- Clientes (globales). Contraseña demo: Cliente123!
+-- Clientes (globales). Credencial demo: docs/05 §1.
 -- Consentimiento Ley 25.326 registrado al momento del alta.
 -- María Florencia sin DNI para ejercitar el carácter opcional del campo.
 -- ---------------------------------------------------------------------

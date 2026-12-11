@@ -18,7 +18,8 @@ services:
       PGTZ: America/Argentina/Buenos_Aires
     ports:
       # 5434 en el host para no chocar con otros PostgreSQL locales (5432 servicio Windows, 5433 otro proyecto)
-      - "${POSTGRES_PORT:-5434}:5432"
+      # Solo localhost: la base no queda expuesta en la red
+      - "127.0.0.1:${POSTGRES_PORT:-5434}:5432"
     volumes:
       - milo-pgdata:/var/lib/postgresql
     healthcheck:

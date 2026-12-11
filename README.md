@@ -15,10 +15,32 @@ Milo/
 ## Puesta en marcha
 
 ```bash
-cp .env.example .env          # completar valores locales
+cp .env.example .env          # completar valores locales (ver "Secretos")
+docker compose up -d          # PostgreSQL 19 en 127.0.0.1:5434
 cd backend && mvn clean test  # suite unitaria (JUnit 5 + Mockito)
-cd backend && mvn spring-boot:run
+cd backend && mvn clean verify  # + tests de integración (Testcontainers, requiere Docker) y cobertura
+cd backend && mvn spring-boot:run  # perfil dev (lo activa el pom)
 ```
+
+### Secretos
+
+- `JWT_SECRET`: generá uno propio de al menos 32 bytes aleatorios, p. ej. `openssl rand -base64 48`. La aplicación **no arranca** (salvo en el perfil `test`) si queda el valor de ejemplo de `.env.example` o uno trivial.
+- `DB_PASSWORD` / `POSTGRES_PASSWORD`: el valor de ejemplo `cambiar_esto` solo se tolera en `dev` (la base de docker-compose escucha únicamente en `127.0.0.1`); con cualquier otro perfil la aplicación no arranca.
+
+### Perfiles y datos de demo
+
+No hay perfil por defecto (fail-closed): sin perfil explícito la aplicación aplica solo el esquema, sin datos demo.
+
+- `dev`: Flyway aplica el esquema (`db/migration`) **y** el seed ficticio de `docs/05` (`db/seed-dev`), con las cuentas demo. `mvn spring-boot:run` lo activa desde el `pom.xml` (propiedad `milo.run.profile`); con el jar, `SPRING_PROFILES_ACTIVE=dev`.
+- `test`: igual que `dev`, solo para los tests de integración (`@ActiveProfiles("test")`, PostgreSQL efímero de Testcontainers).
+- `prod`: `SPRING_PROFILES_ACTIVE=prod` (o `mvn spring-boot:run -Dmilo.run.profile=prod`). Solo esquema, sin seed ni credenciales demo.
+- Guarda de arranque (`GuardiaArranque`): si `spring.flyway.locations` incluye `db/seed-dev` sin el perfil `dev` o `test` activo, la aplicación aborta con un mensaje que explica cómo corregirlo.
+
+### Límites de intentos y proxy inverso
+
+Login y registros públicos se limitan por IP (IPv6 agrupada por /64) y endpoint, el login además por email (logins fallidos), y la rectificación/supresión ARCO y el alta de empleados por usuario autenticado (`milo.seguridad.limite-intentos.*`, respuesta `429` con `Retry-After`). El estado vive en memoria (una sola instancia).
+
+La IP se toma de la conexión (`getRemoteAddr()`). **Sin proxy** no configurar nada: si se aceptara `X-Forwarded-For`, cualquiera podría falsificar su IP. **Detrás de un proxy inverso / load balancer** que sobrescriba `X-Forwarded-For`, definir `SERVER_FORWARD_HEADERS_STRATEGY=native` (o `framework`), para que el límite se aplique a la IP real del cliente y no a la del proxy.
 
 ## Flujo Git
 

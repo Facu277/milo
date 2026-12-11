@@ -2,9 +2,16 @@ package com.milo.config;
 
 import com.milo.config.security.JwtAuthenticationFilter;
 import com.milo.config.security.JwtService;
+import com.milo.config.security.LimiteIntentosFilter;
+import com.milo.config.security.LimiteIntentosFilter.Alcance;
+import com.milo.config.security.LimiteIntentosFilter.Regla;
+import com.milo.config.security.LimitesDeIntentos;
 import com.milo.config.security.RestAccessDeniedHandler;
 import com.milo.config.security.RestAuthenticationEntryPoint;
 import com.milo.service.AuthService;
+import java.util.Arrays;
+import java.util.List;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -17,6 +24,7 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.servlet.HandlerExceptionResolver;
 
 /**
  * Seguridad stateless con JWT.
@@ -25,7 +33,12 @@ import org.springframework.web.cors.CorsConfigurationSource;
  *   <li>Sin sesión HTTP, sin CSRF (API con Bearer token), sin form login ni HTTP Basic.</li>
  *   <li>CORS desde {@code milo.cors.allowed-origins}.</li>
  *   <li>Públicos: login, registro de cliente, registro de negocio y portal público
- *       ({@code GET /api/v1/publico/**}). Todo lo demás exige autenticación.</li>
+ *       (rutas GET explícitas de {@code /api/v1/publico}). Todo lo demás exige autenticación.</li>
+ *   <li>Límites de intentos ({@link LimiteIntentosFilter}, 429 al superar
+ *       {@code milo.seguridad.limite-intentos}): los POST públicos por IP (antes del filtro JWT) y
+ *       las operaciones que permiten enumerar cuentas o adivinar la contraseña actual por usuario
+ *       autenticado ({@link #OPERACIONES_LIMITADAS_POR_USUARIO}, después del filtro JWT). El match
+ *       es sobre el path decodificado y normalizado, igual que las reglas de este archivo.</li>
  *   <li>Autorización en dos niveles: reglas gruesas por prefijo de URL acá
  *       ({@code /owner/**}, {@code /admin/**}, {@code /empleado/**}, {@code /clientes/me/**},
  *       {@code /pagos/**}) y {@code @PreAuthorize}
@@ -49,9 +62,24 @@ public class SecurityConfig {
             "/api/v1/publico/registro-negocio"
     };
 
+    /** Rutas explícitas: un endpoint nuevo bajo /publico no queda abierto por accidente. */
     public static final String[] ENDPOINTS_PUBLICOS_GET = {
-            "/api/v1/publico/**"
+            "/api/v1/publico/negocios",
+            "/api/v1/publico/negocios/{negocioId}",
+            "/api/v1/publico/negocios/{negocioId}/servicios",
+            "/api/v1/publico/negocios/{negocioId}/servicios/{servicioId}/empleados",
+            "/api/v1/publico/negocios/{negocioId}/servicios/{servicioId}/disponibilidad"
     };
+
+    /**
+     * Operaciones autenticadas limitadas por usuario ({@code sub}): el 409 de "email ya registrado"
+     * permite enumerar cuentas (rectificación ARCO del email, alta de empleado) y la rectificación
+     * del email y la supresión verifican la contraseña actual (adivinación con un JWT robado).
+     */
+    public static final List<Regla> OPERACIONES_LIMITADAS_POR_USUARIO = List.of(
+            new Regla(HttpMethod.PATCH, "/api/v1/clientes/me/privacidad/rectificar"),
+            new Regla(HttpMethod.DELETE, "/api/v1/clientes/me/privacidad/suprimir"),
+            new Regla(HttpMethod.POST, "/api/v1/admin/empleados"));
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http,
@@ -59,7 +87,10 @@ public class SecurityConfig {
             AuthService authService,
             CorsConfigurationSource corsConfigurationSource,
             RestAuthenticationEntryPoint authenticationEntryPoint,
-            RestAccessDeniedHandler accessDeniedHandler) throws Exception {
+            RestAccessDeniedHandler accessDeniedHandler,
+            LimitesDeIntentos limitesDeIntentos,
+            @Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolver) throws Exception {
+        JwtAuthenticationFilter jwtFilter = new JwtAuthenticationFilter(jwtService, authService);
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
@@ -85,8 +116,15 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/notificaciones-simuladas/**")
                         .hasAnyRole("CLIENTE", "ADMIN", "OWNER")
                         .anyRequest().authenticated())
-                .addFilterBefore(new JwtAuthenticationFilter(jwtService, authService),
-                        UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(new LimiteIntentosFilter(Alcance.IP, reglasPublicasPost(), limitesDeIntentos.porIp(),
+                        resolver), JwtAuthenticationFilter.class)
+                .addFilterAfter(new LimiteIntentosFilter(Alcance.USUARIO, OPERACIONES_LIMITADAS_POR_USUARIO,
+                        limitesDeIntentos.porUsuario(), resolver), JwtAuthenticationFilter.class);
         return http.build();
+    }
+
+    private static List<Regla> reglasPublicasPost() {
+        return Arrays.stream(ENDPOINTS_PUBLICOS_POST).map(ruta -> new Regla(HttpMethod.POST, ruta)).toList();
     }
 }

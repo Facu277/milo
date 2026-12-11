@@ -72,7 +72,7 @@ class CancelacionServiceTest {
     @Mock private NotificacionSimuladaService notificacionService;
     @Mock private AuthContext authContext;
 
-    private final ReservaProperties props = new ReservaProperties(15, 48);
+    private final ReservaProperties props = new ReservaProperties(15, 48, 3);
     private CancelacionService service;
 
     private Negocio negocio;
@@ -101,7 +101,8 @@ class CancelacionServiceTest {
     private void usarReloj(Clock clock) {
         service = new CancelacionService(turnoRepository, turnoService, notificacionService, props, authContext, clock);
         lenient().when(turnoService.aResponse(any(Turno.class)))
-                .thenAnswer(inv -> TurnoMapper.aResponse(inv.getArgument(0), clock.instant(), props.politicaReprogramacion()));
+                .thenAnswer(inv -> TurnoMapper.aResponse(inv.getArgument(0), clock.instant(), props.politicaReprogramacion(),
+                        TurnoMapper.Vista.TITULAR));
     }
 
     private void loginCliente() {

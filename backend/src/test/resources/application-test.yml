@@ -1,0 +1,40 @@
+# Perfil "test": solo lo usan los tests de integración (*IT) con Testcontainers.
+# El datasource lo inyecta PostgresContenedor (@DynamicPropertySource) apuntando a un
+# PostgreSQL 19 efímero en un puerto aleatorio: nunca a la base local del desarrollador.
+spring:
+  jpa:
+    show-sql: false
+  flyway:
+    enabled: true
+    # Esquema + seed de datos ficticios (docs/05), igual que dev.
+    locations: classpath:db/migration,classpath:db/seed-dev
+    clean-disabled: true
+
+server:
+  # Los tests web usan MockMvc o RANDOM_PORT; nunca el 8080.
+  port: 0
+
+milo:
+  jwt:
+    # Secreto exclusivo de tests (>= 32 bytes, HS256). No es el de ningún entorno real.
+    secret: "milo-integracion-secreto-de-prueba-0123456789abcdef"
+    expiration-minutes: 60
+  cors:
+    allowed-origins: http://localhost:5173
+  # Todos los MockMvc salen de 127.0.0.1 y reutilizan las mismas cuentas del seed: límites altos
+  # para no interferir (LimiteIntentosFilterIT levanta su propio contexto con límites bajos).
+  seguridad:
+    limite-intentos:
+      maximo: 10000
+      maximo-fallidos-por-email: 10000
+      maximo-por-usuario: 10000
+  # Sin schedulers: los tests controlan cuándo se liberan bloqueos o se envían recordatorios.
+  scheduling:
+    enabled: false
+
+logging:
+  level:
+    root: WARN
+    com.milo: INFO
+    org.flywaydb: INFO
+    org.testcontainers: INFO

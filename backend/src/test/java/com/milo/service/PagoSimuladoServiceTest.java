@@ -87,7 +87,8 @@ class PagoSimuladoServiceTest {
                 .thenReturn(new UsuarioAutenticado(cliente.getId(), cliente.getEmail(), RolSistema.CLIENTE, null));
         lenient().when(turnoRepository.bloquearDeCliente(turno.getId(), cliente.getId())).thenReturn(Optional.of(turno));
         lenient().when(turnoService.aResponse(any(Turno.class)))
-                .thenAnswer(inv -> TurnoMapper.aResponse(inv.getArgument(0), CLOCK.instant(), Duration.ofHours(48)));
+                .thenAnswer(inv -> TurnoMapper.aResponse(inv.getArgument(0), CLOCK.instant(), Duration.ofHours(48),
+                        TurnoMapper.Vista.TITULAR));
     }
 
     private PagoMercadoPagoRequest mp(ResultadoPagoSimulado resultado) {

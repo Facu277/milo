@@ -7,6 +7,7 @@ import com.milo.domain.entity.Negocio;
 import com.milo.domain.entity.NotificacionSimulada;
 import com.milo.domain.entity.Turno;
 import com.milo.domain.enums.EstadoTurno;
+import com.milo.domain.enums.RolSistema;
 import com.milo.domain.enums.TipoNotificacion;
 import com.milo.dto.auth.EmailNormalizer;
 import com.milo.dto.comun.PaginaResponse;
@@ -182,7 +183,9 @@ public class NotificacionSimuladaService {
 
     /**
      * Bandeja de emails simulados, más recientes primero. CLIENTE: los dirigidos a su email;
-     * ADMIN: los de su negocio; OWNER: todos.
+     * ADMIN: los de su negocio; OWNER: todos, pero solo como auditoría de volumen (docs/01 §2.1):
+     * email del destinatario enmascarado y sin cuerpo ni acciones, porque el OWNER no tiene
+     * relación con los clientes de cada negocio (Ley 25.326, principio de finalidad).
      *
      * @throws AccesoDenegadoException (403) EMPLEADO (no tiene bandeja)
      */
@@ -190,8 +193,12 @@ public class NotificacionSimuladaService {
     public PaginaResponse<NotificacionResponse> listar(Integer pagina, Integer tamanio) {
         UsuarioAutenticado usuario = authContext.usuarioActual();
         Pageable pageable = paginacion(pagina, tamanio);
+        if (usuario.rol() == RolSistema.OWNER) {
+            return PaginaResponse.de(notificacionRepository.findTodas(pageable),
+                    NotificacionSimuladaService::aResponseAuditoria);
+        }
         Page<NotificacionSimulada> page = switch (usuario.rol()) {
-            case OWNER -> notificacionRepository.findTodas(pageable);
+            case OWNER -> throw new IllegalStateException("El OWNER se resuelve con la vista de auditoría");
             case ADMIN -> notificacionRepository.findByNegocioId(authContext.negocioIdActual(), pageable);
             case CLIENTE -> notificacionRepository.findDeDestinatario(EmailNormalizer.normalizar(usuario.email()),
                     pageable);
@@ -212,6 +219,27 @@ public class NotificacionSimuladaService {
                 turno != null ? turno.getId() : null, turno != null ? turno.getCodigoReserva() : null,
                 n.getDestinatarioEmail(), n.getTipoEvento(), n.getAsunto(), n.getCuerpoHtml(),
                 BandejaSimuladaNotificacionProvider.deserializar(n.getAccionesJson()), n.getEnviadoAt());
+    }
+
+    /** Vista del OWNER: metadatos sin datos personales del cliente ni contenido del email. */
+    static NotificacionResponse aResponseAuditoria(NotificacionSimulada n) {
+        Turno turno = n.getTurno();
+        return new NotificacionResponse(n.getId(), n.getNegocio().getId(), n.getNegocio().getNombre(),
+                turno != null ? turno.getId() : null, turno != null ? turno.getCodigoReserva() : null,
+                enmascararEmail(n.getDestinatarioEmail()), n.getTipoEvento(), n.getAsunto(), null, List.of(),
+                n.getEnviadoAt());
+    }
+
+    /** {@code juan.perez@mail.com} → {@code j***@mail.com}. */
+    static String enmascararEmail(String email) {
+        if (email == null) {
+            return null;
+        }
+        int arroba = email.indexOf('@');
+        if (arroba <= 0) {
+            return "***";
+        }
+        return email.charAt(0) + "***" + email.substring(arroba);
     }
 
     // ------------------------------------------------------------------
