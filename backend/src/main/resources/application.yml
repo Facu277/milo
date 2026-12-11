@@ -33,6 +33,12 @@ spring:
   jackson:
     time-zone: America/Argentina/Buenos_Aires
 
+  # Comprobantes de transferencia simulados: solo se guarda el nombre del archivo.
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+
 server:
   port: ${SERVER_PORT:8080}
   error:
@@ -48,3 +54,6 @@ milo:
   reserva:
     bloqueo-minutos: 15
     politica-reprogramacion-horas: 48
+  # LiberacionBloqueosScheduler (60 s) y Recordatorio48HsScheduler (cada hora).
+  scheduling:
+    enabled: ${MILO_SCHEDULING_ENABLED:true}
