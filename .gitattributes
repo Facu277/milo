@@ -1,0 +1,22 @@
+# Normalizar saltos de línea a LF en el repositorio
+* text=auto eol=lf
+
+# Scripts de Windows con CRLF
+*.cmd  text eol=crlf
+*.bat  text eol=crlf
+*.ps1  text eol=crlf
+
+# Scripts Unix siempre LF
+*.sh   text eol=lf
+mvnw   text eol=lf
+
+# Binarios
+*.jar  binary
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.ico  binary
+*.pdf  binary
+*.woff binary
+*.woff2 binary

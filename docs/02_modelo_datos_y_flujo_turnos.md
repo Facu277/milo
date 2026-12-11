@@ -1,0 +1,34 @@
+# 02. Modelo de Datos (PostgreSQL 19.0) y Ciclo de Vida de Turnos
+
+## 1. Esquema de Entidades Principales
+
+| Entidad / Tabla | Columnas Clave | Restricciones y Reglas |
+| :--- | :--- | :--- |
+| **`owners`** | `id` (UUID PK), `nombre`, `email` (UNIQUE), `password_hash`, `rol` (`OWNER`) | Usuario único de nivel plataforma con acceso global. |
+| **`negocios`** | `id` (UUID PK), `nombre`, `rubro`, `descripcion`, `direccion_local`, `telefono`, `email`, `cantidad_empleados`, `duracion_definida_por_admin` (BOOLEAN), `estado` (`HABILITADO` / `DESHABILITADO`), `motivo_suspension`, `cbu_alias`, `mp_public_key`, `created_at` | Entidad raíz multi-tenant. La `direccion_local` se copia como lugar de atención en cada turno. |
+| **`servicios`** | `id` (UUID PK), `negocio_id` (FK), `nombre`, `descripcion`, `especializacion`, `monto_ars` (NUMERIC 12,2), `duracion_minutos` (INTEGER NULL), `activo` (BOOLEAN) | Pertenece a un Negocio. Si `duracion_definida_por_admin = true`, `duracion_minutos` es obligatorio. |
+| **`usuarios_negocio`** | `id` (UUID PK), `negocio_id` (FK), `nombre_completo`, `email` (UNIQUE), `telefono`, `password_hash`, `rol` (`ADMIN` / `EMPLEADO`), `especializacion`, `activo` (BOOLEAN) | Pertenece a un Negocio. Vinculado a servicios según su especialización. |
+| **`agendas_empleado`** | `id` (UUID PK), `empleado_id` (FK), `servicio_id` (FK NULL), `dia_semana` (1-7), `hora_inicio` (TIME), `hora_fin` (TIME), `intervalo_minutos` (INTEGER), `duracion_personalizada_minutos` (INTEGER NULL) | Calcula slots libres sumando `duracion_servicio + intervalo_minutos`. |
+| **`clientes`** | `id` (UUID PK), `nombre_completo`, `telefono`, `email` (UNIQUE), `dni`, `password_hash`, `acepto_ley_25326` (BOOLEAN NOT NULL), `fecha_consentimiento` (TIMESTAMP), `anonimizado` (BOOLEAN), `created_at` | Registro público con consentimiento expreso obligatorio (Ley 25.326). |
+| **`turnos`** | `id` (UUID PK), `codigo_reserva` (VARCHAR UNIQUE), `negocio_id` (FK), `cliente_id` (FK), `empleado_id` (FK), `servicio_id` (FK), `fecha` (DATE), `hora_inicio` (TIME), `hora_fin` (TIME), `lugar`, `estado`, `monto_ars` (NUMERIC 12,2), `metodo_pago`, `comprobante_url`, `bloqueo_expira_en` (TIMESTAMP), `motivo_cancelacion`, `cancelado_por`, `reembolsado` (BOOLEAN), `created_at` | Índice único parcial en PostgreSQL sobre `(empleado_id, fecha, hora_inicio)` cuando `estado NOT IN ('CANCELADO', 'REPROGRAMADO')` para garantizar cero duplicación a nivel motor de BD. |
+| **`notificaciones_simuladas`** | `id` (UUID PK), `negocio_id` (FK NULL), `turno_id` (FK NULL), `destinatario_email`, `tipo_evento`, `asunto`, `cuerpo_html`, `acciones_json`, `enviado_at` | Persiste todos los emails simulados disparados por el sistema para visualización en el MVP. |
+
+---
+
+## 2. Resolución de Concurrencia: Bloqueo Temporal Anti-Duplicación
+
+1. **Consulta de Disponibilidad Previa al Pago:** El cliente selecciona Servicio, Empleado y Día/Hora sobre los horarios realmente libres.
+2. **Bloqueo Temporal (`Lock` de 15 minutos):** Al avanzar a la pantalla de pago, el turno se crea en estado **`PENDIENTE_PAGO`** con `bloqueo_expira_en = now() + 15 minutes`, bloqueando ese bloque horario en PostgreSQL para cualquier otro usuario.
+3. **Confirmación Directa:** Al completarse el pago simulado en Mercado Pago o subirse el comprobante de transferencia dentro de esos 15 minutos, el turno pasa directamente a **`CONFIRMADO`** (sin estado intermedio de aprobación manual por el prestador).
+4. **Expiración Automática:** Una tarea programada en Spring Boot (`@Scheduled(fixedRate = 60000)`) detecta turnos en `PENDIENTE_PAGO` cuyo `bloqueo_expira_en < now()`, los pasa a `CANCELADO` (`cancelado_por = 'SISTEMA_EXPIRACION'`) y libera el horario instantáneamente.
+
+---
+
+## 3. Máquina de Estados del Turno
+
+* **`PENDIENTE_PAGO`**: Horario reservado temporalmente por 15 minutos mientras el cliente completa el checkout.
+* **`CONFIRMADO`**: Pago acreditado o comprobante adjuntado. Turno firme visible para el Empleado, el Admin y el Cliente.
+* **`EN_CURSO`**: El cliente asistió al local y el Empleado marcó el inicio de la prestación del servicio.
+* **`FINALIZADO`**: El Empleado marcó la conclusión del servicio. Contabiliza en las métricas de turnos completados.
+* **`REPROGRAMADO`**: El turno original fue movido a una nueva fecha/hora disponible conservando el pago; el horario anterior queda libre.
+* **`CANCELADO`**: Turno dado de baja. Registra obligatoriamente quién canceló (`CLIENTE`, `EMPLEADO`, `ADMIN` o `SISTEMA_EXPIRACION`), el motivo y si corresponde reembolso.
