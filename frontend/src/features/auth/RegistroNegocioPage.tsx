@@ -81,7 +81,7 @@ export function RegistroNegocioPage() {
       <p className="mt-1 text-sm text-primary/70">Creás el negocio y tu usuario administrador en un solo paso. La atención es 100 % presencial en tu local.</p>
       <form onSubmit={onSubmit} className="mt-5 space-y-6" noValidate>
         <fieldset className="grid gap-4 sm:grid-cols-2">
-          <legend className="mb-2 text-base font-semibold">Datos del negocio</legend>
+          <legend className="mb-2 text-md font-semibold">Datos del negocio</legend>
           <Input etiqueta="Nombre del negocio" required value={negocio.nombre} onChange={setN('nombre')} error={errorApi?.errorDe('nombre')} />
           <Input etiqueta="Rubro" required value={negocio.rubro} onChange={setN('rubro')} error={errorApi?.errorDe('rubro')} />
           <div className="sm:col-span-2">
@@ -101,7 +101,7 @@ export function RegistroNegocioPage() {
           <Input etiqueta="Alias (opcional)" value={negocio.cbuAlias} onChange={setN('cbuAlias')} />
         </fieldset>
         <fieldset className="grid gap-4 sm:grid-cols-2">
-          <legend className="mb-2 text-base font-semibold">Administrador</legend>
+          <legend className="mb-2 text-md font-semibold">Administrador</legend>
           <Input etiqueta="Nombre completo" required value={admin.nombreCompleto} onChange={setA('nombreCompleto')} error={errorApi?.errorDe('admin.nombreCompleto')} />
           <Input etiqueta="Email de acceso" type="email" required autoComplete="email" value={admin.email} onChange={setA('email')} error={errorApi?.errorDe('admin.email')} />
           <Input etiqueta="Teléfono" type="tel" value={admin.telefono} onChange={setA('telefono')} error={errorApi?.errorDe('admin.telefono')} />

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -63,6 +64,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -170,10 +172,27 @@ class TurnoServiceTest {
         return t;
     }
 
+    /** Checkout de otro cliente en MANIANA cuyo bloqueo venció hace 1 s (el scheduler todavía no corrió). */
+    private Turno pendienteVencido(UsuarioNegocio empleado, String inicio, String fin) {
+        Turno t = Fixtures.turno(negocio, empleado, servicio, MANIANA, inicio, fin, EstadoTurno.PENDIENTE_PAGO);
+        t.setCliente(Fixtures.cliente("Florencia Gomez", false));
+        t.setBloqueoExpiraEn(AHORA.minusSeconds(1));
+        return t;
+    }
+
+    /** Mismo estado final que deja LiberacionBloqueosScheduler. */
+    private static void assertExpiradoPorSistema(Turno t) {
+        assertThat(t.getEstado()).isEqualTo(EstadoTurno.CANCELADO);
+        assertThat(t.getCanceladoPor()).isEqualTo(CanceladoPor.SISTEMA_EXPIRACION);
+        assertThat(t.getMotivoCancelacion()).isEqualTo(TurnoService.MOTIVO_EXPIRACION);
+        assertThat(t.isReembolsado()).isFalse();
+    }
+
     private void verificarSinEscrituras() {
         verify(turnoRepository, never()).save(any());
         verify(turnoRepository, never()).saveAndFlush(any());
         verify(turnoRepository, never()).saveAll(any());
+        verify(turnoRepository, never()).saveAllAndFlush(any());
         verifyNoInteractions(notificacionService);
     }
 
@@ -436,6 +455,204 @@ class TurnoServiceTest {
     }
 
     // ------------------------------------------------------------------
+    // Liberación perezosa de bloqueos vencidos al reservar
+    // ------------------------------------------------------------------
+
+    @Nested
+    @DisplayName("iniciarReserva: liberación perezosa de checkouts vencidos")
+    class LiberacionPerezosa {
+
+        private void stubReservaConSofia(String inicio, String fin) {
+            stubReservaBase();
+            stubEmpleadoHabilitado(sofia);
+            when(agendaService.buscarSlotDisponible(negocio.getId(), servicio.getId(), sofia.getId(), MANIANA,
+                    LocalTime.parse(inicio))).thenReturn(Optional.of(slot(sofia, inicio, fin)));
+        }
+
+        @Test
+        void checkoutVencidoDelMismoSlotSeLiberaComoElSchedulerYLaReservaProspera() {
+            stubReservaConSofia("10:00", "11:00");
+            Turno vencido = pendienteVencido(sofia, "10:00", "11:00");
+            when(turnoRepository.bloquearPendientesVencidosDeEmpleadoEnFecha(negocio.getId(), sofia.getId(), MANIANA, AHORA))
+                    .thenReturn(List.of(vencido));
+
+            TurnoResponse r = service.iniciarReserva(reserva(sofia.getId(), "10:00"));
+
+            // Mismo estado final que LiberacionBloqueosScheduler.
+            assertThat(vencido.getEstado()).isEqualTo(EstadoTurno.CANCELADO);
+            assertThat(vencido.getCanceladoPor()).isEqualTo(CanceladoPor.SISTEMA_EXPIRACION);
+            assertThat(vencido.getMotivoCancelacion()).isEqualTo(TurnoService.MOTIVO_EXPIRACION);
+            assertThat(vencido.isReembolsado()).isFalse();
+            assertThat(vencido.getMetodoPago()).isNull();
+            // El UPDATE del vencido se vuelca ANTES del INSERT del nuevo turno.
+            InOrder orden = inOrder(turnoRepository);
+            orden.verify(turnoRepository).saveAllAndFlush(List.of(vencido));
+            orden.verify(turnoRepository).saveAndFlush(any(Turno.class));
+            assertThat(r.estado()).isEqualTo(EstadoTurno.PENDIENTE_PAGO);
+            assertThat(r.empleadoId()).isEqualTo(sofia.getId());
+            assertThat(r.bloqueoExpiraEn()).isEqualTo(AHORA.plusMinutes(15));
+            // Igual que el scheduler: la expiración no notifica.
+            verifyNoInteractions(notificacionService);
+        }
+
+        @Test
+        void consultaConElInstanteDelClockElNegocioElEmpleadoYLaFechaDelSlot() {
+            stubReservaConSofia("10:10", "11:10");
+
+            service.iniciarReserva(reserva(sofia.getId(), "10:10"));
+
+            ArgumentCaptor<OffsetDateTime> ahora = ArgumentCaptor.forClass(OffsetDateTime.class);
+            verify(turnoRepository).bloquearPendientesVencidosDeEmpleadoEnFecha(eq(negocio.getId()),
+                    eq(sofia.getId()), eq(MANIANA), ahora.capture());
+            assertThat(ahora.getValue().toInstant()).isEqualTo(CLOCK.instant());
+        }
+
+        @Test
+        void soloCancelaLosVencidosQueSeSolapanConElSlotConRangosSemiabiertos() {
+            // Slot nuevo 10:10-11:10. Mismo criterio '[)' que ex_turnos_sin_solapamiento.
+            stubReservaConSofia("10:10", "11:10");
+            Turno contiguoAntes = pendienteVencido(sofia, "09:10", "10:10");
+            Turno parcial = pendienteVencido(sofia, "10:00", "11:00");
+            Turno contenido = pendienteVencido(sofia, "10:30", "10:50");
+            Turno contiguoDespues = pendienteVencido(sofia, "11:10", "12:10");
+            Turno lejano = pendienteVencido(sofia, "15:00", "16:00");
+            when(turnoRepository.bloquearPendientesVencidosDeEmpleadoEnFecha(negocio.getId(), sofia.getId(), MANIANA,
+                    AHORA)).thenReturn(List.of(contiguoAntes, parcial, contenido, contiguoDespues, lejano));
+
+            service.iniciarReserva(reserva(sofia.getId(), "10:10"));
+
+            assertExpiradoPorSistema(parcial);
+            assertExpiradoPorSistema(contenido);
+            for (Turno intacto : List.of(contiguoAntes, contiguoDespues, lejano)) {
+                assertThat(intacto.getEstado()).isEqualTo(EstadoTurno.PENDIENTE_PAGO);
+                assertThat(intacto.getCanceladoPor()).isNull();
+                assertThat(intacto.getMotivoCancelacion()).isNull();
+            }
+            verify(turnoRepository).saveAllAndFlush(List.of(parcial, contenido));
+        }
+
+        @Test
+        void vencidosDelEmpleadoQueNoSeSolapanNoProvocanEscrituras() {
+            stubReservaConSofia("10:00", "11:00");
+            Turno lejano = pendienteVencido(sofia, "15:00", "16:00");
+            when(turnoRepository.bloquearPendientesVencidosDeEmpleadoEnFecha(negocio.getId(), sofia.getId(), MANIANA,
+                    AHORA)).thenReturn(List.of(lejano));
+
+            service.iniciarReserva(reserva(sofia.getId(), "10:00"));
+
+            assertThat(lejano.getEstado()).isEqualTo(EstadoTurno.PENDIENTE_PAGO);
+            verify(turnoRepository, never()).saveAllAndFlush(any());
+        }
+
+        @Test
+        void sinVencidosNoActualizaNadaYReservaNormalmente() {
+            stubReservaConSofia("10:00", "11:00");
+
+            assertThat(service.iniciarReserva(reserva(sofia.getId(), "10:00")).estado())
+                    .isEqualTo(EstadoTurno.PENDIENTE_PAGO);
+
+            verify(turnoRepository, never()).saveAllAndFlush(any());
+            verify(turnoRepository, never()).saveAll(any());
+        }
+
+        @Test
+        void bloqueoNoVencidoNoSeLiberaYLaBdSigueRespondiendo409() {
+            // Un checkout vigente no lo devuelve la consulta (bloqueoExpiraEn >= ahora): el INSERT
+            // choca con uk_turnos_slot_activo como antes.
+            stubReservaConSofia("10:00", "11:00");
+            when(turnoRepository.saveAndFlush(any())).thenThrow(ReglasTurnoTest.violacion("23505",
+                    "duplicate key value violates unique constraint \"uk_turnos_slot_activo\""));
+
+            assertThatThrownBy(() -> service.iniciarReserva(reserva(sofia.getId(), "10:00")))
+                    .isInstanceOf(SlotNoDisponibleException.class);
+
+            verify(turnoRepository).bloquearPendientesVencidosDeEmpleadoEnFecha(any(), any(), any(), any());
+            verify(turnoRepository, never()).saveAllAndFlush(any());
+            verifyNoInteractions(notificacionService);
+        }
+
+        @Test
+        void soloBuscaVencidosDelEmpleadoDelSlotNuncaDeOtroPrestador() {
+            // Camila tiene un checkout vencido superpuesto, pero la reserva es con Sofía.
+            stubReservaConSofia("10:00", "11:00");
+
+            service.iniciarReserva(reserva(sofia.getId(), "10:00"));
+
+            verify(turnoRepository).bloquearPendientesVencidosDeEmpleadoEnFecha(eq(negocio.getId()),
+                    eq(sofia.getId()), any(), any());
+            verify(turnoRepository, never()).bloquearPendientesVencidosDeEmpleadoEnFecha(any(),
+                    eq(camila.getId()), any(), any());
+            verify(turnoRepository, never()).saveAllAndFlush(any());
+        }
+
+        @Test
+        void conCualquierEmpleadoLiberaSoloEnLaAgendaDelPrestadorAsignado() {
+            stubReservaBase();
+            when(agendaService.calcularDisponibilidad(negocio.getId(), servicio.getId(), null, MANIANA))
+                    .thenReturn(new DisponibilidadResponse(negocio.getId(), servicio.getId(), servicio.getNombre(),
+                            MANIANA, List.of(slot(camila, "10:00", "11:00"))));
+            when(usuarioNegocioRepository.findByIdAndNegocioId(camila.getId(), negocio.getId()))
+                    .thenReturn(Optional.of(camila));
+            Turno vencidoCamila = pendienteVencido(camila, "10:00", "11:00");
+            when(turnoRepository.bloquearPendientesVencidosDeEmpleadoEnFecha(negocio.getId(), camila.getId(), MANIANA, AHORA))
+                    .thenReturn(List.of(vencidoCamila));
+
+            TurnoResponse r = service.iniciarReserva(reserva(null, "10:00"));
+
+            assertThat(r.empleadoId()).isEqualTo(camila.getId());
+            assertThat(vencidoCamila.getEstado()).isEqualTo(EstadoTurno.CANCELADO);
+            verify(turnoRepository, never()).bloquearPendientesVencidosDeEmpleadoEnFecha(any(), eq(sofia.getId()),
+                    any(), any());
+        }
+
+        @Test
+        void siLaValidacionPreviaFallaNoLiberaNada() {
+            stubReservaBase();
+            stubEmpleadoHabilitado(sofia);
+            when(agendaService.buscarSlotDisponible(any(), any(), any(), any(), any())).thenReturn(Optional.empty());
+
+            assertThatThrownBy(() -> service.iniciarReserva(reserva(sofia.getId(), "10:00")))
+                    .isInstanceOf(SlotNoDisponibleException.class);
+
+            verify(turnoRepository, never()).bloquearPendientesVencidosDeEmpleadoEnFecha(any(), any(), any(), any());
+            verificarSinEscrituras();
+        }
+
+        @Test
+        void deadlockAlTomarLosVencidosSeInformaComoSlotNoDisponibleSinEscrituras() {
+            stubReservaConSofia("10:00", "11:00");
+            when(turnoRepository.bloquearPendientesVencidosDeEmpleadoEnFecha(any(), any(), any(), any()))
+                    .thenThrow(new PessimisticLockingFailureException("deadlock",
+                            new SQLException("deadlock detected", "40P01")));
+
+            assertThatThrownBy(() -> service.iniciarReserva(reserva(sofia.getId(), "10:00")))
+                    .isInstanceOf(SlotNoDisponibleException.class);
+            verificarSinEscrituras();
+        }
+
+        @Test
+        void otroErrorAlTomarLosVencidosNoSeEnmascara() {
+            stubReservaConSofia("10:00", "11:00");
+            PessimisticLockingFailureException original = new PessimisticLockingFailureException("timeout",
+                    new SQLException("lock not available", "55P03"));
+            when(turnoRepository.bloquearPendientesVencidosDeEmpleadoEnFecha(any(), any(), any(), any()))
+                    .thenThrow(original);
+
+            assertThatThrownBy(() -> service.iniciarReserva(reserva(sofia.getId(), "10:00"))).isSameAs(original);
+            verificarSinEscrituras();
+        }
+
+        @Test
+        void laReservaNoUsaLaConsultaGlobalDelScheduler() {
+            stubReservaConSofia("10:00", "11:00");
+
+            service.iniciarReserva(reserva(sofia.getId(), "10:00"));
+
+            verify(turnoRepository, never()).bloquearPendientesVencidos(any());
+        }
+    }
+
+    // ------------------------------------------------------------------
     // Traducción de violaciones de BD
     // ------------------------------------------------------------------
 
@@ -674,6 +891,20 @@ class TurnoServiceTest {
             }
             verify(turnoRepository).saveAll(List.of(t1, t2));
             verifyNoInteractions(notificacionService);
+        }
+
+        @Test
+        void elSchedulerSigueUsandoLaConsultaGlobalSinLaLiberacionPerezosa() {
+            Turno t1 = turnoDe(sofia, MANIANA, EstadoTurno.PENDIENTE_PAGO);
+            t1.setBloqueoExpiraEn(AHORA.minusMinutes(5));
+            when(turnoRepository.bloquearPendientesVencidos(any())).thenReturn(List.of(t1));
+
+            assertThat(service.liberarBloqueosVencidos()).isEqualTo(1);
+
+            verify(turnoRepository).saveAll(List.of(t1));
+            verify(turnoRepository, never()).saveAllAndFlush(any());
+            verify(turnoRepository, never()).bloquearPendientesVencidosDeEmpleadoEnFecha(any(), any(), any(), any());
+            verify(turnoRepository, never()).saveAndFlush(any());
         }
 
         @Test
@@ -1061,6 +1292,61 @@ class TurnoServiceTest {
                         .isInstanceOf(SlotNoDisponibleException.class);
                 verifyNoInteractions(notificacionService);
             }
+
+            @Test
+            void liberaElCheckoutVencidoDelSlotAntesDeInsertarYSoloNotificaElTurnoNuevo() {
+                when(negocioRepository.findById(negocio.getId())).thenReturn(Optional.of(negocio));
+                when(clienteNegocioRepository.findEnCartera(negocio.getId(), cliente.getId()))
+                        .thenReturn(Optional.of(Fixtures.vinculo(cliente, negocio, null)));
+                when(servicioRepository.findByIdAndNegocioId(servicio.getId(), negocio.getId()))
+                        .thenReturn(Optional.of(servicio));
+                stubEmpleadoHabilitado(sofia);
+                when(agendaService.buscarSlotDisponible(any(), any(), any(), any(), any()))
+                        .thenReturn(Optional.of(slot(sofia, "10:00", "11:00")));
+                Turno vencido = pendienteVencido(sofia, "10:00", "11:00");
+                when(turnoRepository.bloquearPendientesVencidosDeEmpleadoEnFecha(negocio.getId(), sofia.getId(), MANIANA, AHORA))
+                        .thenReturn(List.of(vencido));
+
+                TurnoResponse r = service.crearTurnoManual(request(sofia.getId()));
+
+                assertExpiradoPorSistema(vencido);
+                InOrder orden = inOrder(turnoRepository);
+                orden.verify(turnoRepository).saveAllAndFlush(List.of(vencido));
+                orden.verify(turnoRepository).saveAndFlush(any(Turno.class));
+                assertThat(r.estado()).isEqualTo(EstadoTurno.CONFIRMADO);
+                ArgumentCaptor<Turno> notificado = ArgumentCaptor.forClass(Turno.class);
+                verify(notificacionService).enviarConfirmacion(notificado.capture());
+                assertThat(notificado.getValue()).isNotSameAs(vencido);
+                assertThat(notificado.getValue().getEstado()).isEqualTo(EstadoTurno.CONFIRMADO);
+            }
+
+            @Test
+            void sinSlotLibreNoLiberaNada() {
+                when(negocioRepository.findById(negocio.getId())).thenReturn(Optional.of(negocio));
+                when(clienteNegocioRepository.findEnCartera(negocio.getId(), cliente.getId()))
+                        .thenReturn(Optional.of(Fixtures.vinculo(cliente, negocio, null)));
+                when(servicioRepository.findByIdAndNegocioId(servicio.getId(), negocio.getId()))
+                        .thenReturn(Optional.of(servicio));
+                stubEmpleadoHabilitado(sofia);
+                when(agendaService.buscarSlotDisponible(any(), any(), any(), any(), any())).thenReturn(Optional.empty());
+
+                assertThatThrownBy(() -> service.crearTurnoManual(request(sofia.getId())))
+                        .isInstanceOf(SlotNoDisponibleException.class);
+                verify(turnoRepository, never()).bloquearPendientesVencidosDeEmpleadoEnFecha(any(), any(), any(),
+                        any());
+                verificarSinEscrituras();
+            }
+
+            @Test
+            void clienteFueraDeLaCarteraNoLiberaNada() {
+                when(negocioRepository.findById(negocio.getId())).thenReturn(Optional.of(negocio));
+                when(clienteNegocioRepository.findEnCartera(negocio.getId(), cliente.getId())).thenReturn(Optional.empty());
+
+                assertThatThrownBy(() -> service.crearTurnoManual(request(sofia.getId())))
+                        .isInstanceOf(RecursoNoEncontradoException.class);
+                verify(turnoRepository, never()).bloquearPendientesVencidosDeEmpleadoEnFecha(any(), any(), any(),
+                        any());
+            }
         }
 
         @Nested
@@ -1150,7 +1436,52 @@ class TurnoServiceTest {
                         new ReasignacionEmpleadoRequest(camila.getId())))
                         .isInstanceOf(SlotNoDisponibleException.class);
                 assertThat(t.getEmpleado()).isSameAs(sofia);
+                verify(turnoRepository, never()).bloquearPendientesVencidosDeEmpleadoEnFecha(any(), any(), any(),
+                        any());
                 verificarSinEscrituras();
+            }
+
+            @Test
+            void liberaElCheckoutVencidoDelNuevoPrestadorAntesDeModificarYGuardarElTurno() {
+                Turno t = turnoDe(sofia, MANIANA, EstadoTurno.CONFIRMADO);
+                when(turnoRepository.bloquearDeNegocio(t.getId(), negocio.getId())).thenReturn(Optional.of(t));
+                stubEmpleadoHabilitado(camila);
+                when(agendaService.buscarSlotDisponible(negocio.getId(), servicio.getId(), camila.getId(), MANIANA,
+                        LocalTime.of(10, 0))).thenReturn(Optional.of(slot(camila, "10:00", "10:45")));
+                Turno vencido = pendienteVencido(camila, "10:00", "11:00");
+                when(turnoRepository.bloquearPendientesVencidosDeEmpleadoEnFecha(negocio.getId(), camila.getId(), MANIANA, AHORA))
+                        .thenReturn(List.of(vencido));
+                // El flush de la liberación no debe arrastrar el cambio de prestador del turno.
+                List<UUID> prestadorAlLiberar = new java.util.ArrayList<>();
+                when(turnoRepository.saveAllAndFlush(any())).thenAnswer(inv -> {
+                    prestadorAlLiberar.add(t.getEmpleado().getId());
+                    return inv.getArgument(0);
+                });
+
+                TurnoResponse r = service.reasignarEmpleado(t.getId(), new ReasignacionEmpleadoRequest(camila.getId()));
+
+                assertExpiradoPorSistema(vencido);
+                assertThat(prestadorAlLiberar).containsExactly(sofia.getId());
+                InOrder orden = inOrder(turnoRepository);
+                orden.verify(turnoRepository).saveAllAndFlush(List.of(vencido));
+                orden.verify(turnoRepository).saveAndFlush(t);
+                assertThat(r.empleadoId()).isEqualTo(camila.getId());
+                assertThat(t.getEstado()).isEqualTo(EstadoTurno.CONFIRMADO);
+                // Nunca se buscan vencidos del prestador anterior.
+                verify(turnoRepository, never()).bloquearPendientesVencidosDeEmpleadoEnFecha(any(),
+                        eq(sofia.getId()), any(), any());
+            }
+
+            @Test
+            void validacionFallidaNoLiberaNada() {
+                Turno t = turnoDe(sofia, MANIANA, EstadoTurno.CONFIRMADO);
+                when(turnoRepository.bloquearDeNegocio(t.getId(), negocio.getId())).thenReturn(Optional.of(t));
+
+                assertThatThrownBy(() -> service.reasignarEmpleado(t.getId(),
+                        new ReasignacionEmpleadoRequest(sofia.getId())))
+                        .isInstanceOf(SolicitudInvalidaException.class);
+                verify(turnoRepository, never()).bloquearPendientesVencidosDeEmpleadoEnFecha(any(), any(), any(),
+                        any());
             }
         }
     }

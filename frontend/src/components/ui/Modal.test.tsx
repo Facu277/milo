@@ -75,4 +75,111 @@ describe('<Modal />', () => {
     expect(dialogo).toHaveAttribute('aria-modal', 'true');
     await expectSinViolaciones();
   });
+
+  it('vuelve inerte el resto de la app mientras está abierto y lo restaura al cerrar', async () => {
+    const { container } = render(<Formulario onCerrar={vi.fn()} />);
+    const ajeno = document.createElement('div');
+    ajeno.setAttribute('inert', '');
+    document.body.appendChild(ajeno);
+    try {
+      await userEvent.click(screen.getByRole('button', { name: 'Abrir' }));
+      const dialogo = screen.getByRole('dialog');
+      // El diálogo vive en un portal hijo de <body>, fuera de la raíz de la app.
+      expect(container.contains(dialogo)).toBe(false);
+      expect(container).toHaveAttribute('inert');
+      expect(dialogo.closest('[inert]')).toBeNull();
+
+      await userEvent.keyboard('{Escape}');
+      expect(container).not.toHaveAttribute('inert');
+      // Lo que ya era inerte antes de abrir el diálogo no se toca.
+      expect(ajeno).toHaveAttribute('inert');
+    } finally {
+      ajeno.remove();
+    }
+  });
+
+  it('diálogos apilados: solo el de arriba atiende Escape, el de abajo queda inerte y el foco vuelve en orden', async () => {
+    function Apilados() {
+      const [primero, setPrimero] = useState(false);
+      const [segundo, setSegundo] = useState(false);
+      return (
+        <main>
+          <button type="button" onClick={() => setPrimero(true)}>
+            Abrir primero
+          </button>
+          <Modal abierto={primero} titulo="Primero" onCerrar={() => setPrimero(false)}>
+            <button type="button" onClick={() => setSegundo(true)}>
+              Abrir segundo
+            </button>
+          </Modal>
+          <Modal abierto={segundo} titulo="Segundo" onCerrar={() => setSegundo(false)} pie={<button type="button">Ok</button>}>
+            <p>Contenido del segundo</p>
+          </Modal>
+        </main>
+      );
+    }
+    const { container } = render(<Apilados />);
+    const abrirPrimero = screen.getByRole('button', { name: 'Abrir primero' });
+    await userEvent.click(abrirPrimero);
+    const abrirSegundo = screen.getByRole('button', { name: 'Abrir segundo' });
+    expect(abrirSegundo).toHaveFocus();
+    await userEvent.click(abrirSegundo);
+
+    const primero = screen.getByRole('dialog', { name: 'Primero' });
+    const segundo = screen.getByRole('dialog', { name: 'Segundo' });
+    expect(primero.closest('[inert]')).not.toBeNull();
+    expect(segundo.closest('[inert]')).toBeNull();
+    expect(container).toHaveAttribute('inert');
+
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'Segundo' })).not.toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Primero' })).toBeInTheDocument();
+    expect(primero.closest('[inert]')).toBeNull();
+    expect(container).toHaveAttribute('inert');
+    expect(abrirSegundo).toHaveFocus();
+
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(container).not.toHaveAttribute('inert');
+    expect(abrirPrimero).toHaveFocus();
+  });
+
+  it('si el disparador desapareció mientras estaba abierto, el foco va al <main>', async () => {
+    function BorraDisparador() {
+      const [abierto, setAbierto] = useState(false);
+      const [existe, setExiste] = useState(true);
+      return (
+        <main>
+          <h1>Lista</h1>
+          {existe && (
+            <button type="button" onClick={() => setAbierto(true)}>
+              Eliminar fila
+            </button>
+          )}
+          <Modal
+            abierto={abierto}
+            titulo="Confirmar"
+            onCerrar={() => setAbierto(false)}
+            pie={
+              <button
+                type="button"
+                onClick={() => {
+                  setExiste(false);
+                  setAbierto(false);
+                }}
+              >
+                Eliminar
+              </button>
+            }
+          >
+            <p>¿Seguro?</p>
+          </Modal>
+        </main>
+      );
+    }
+    render(<BorraDisparador />);
+    await userEvent.click(screen.getByRole('button', { name: 'Eliminar fila' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Eliminar' }));
+    expect(screen.getByRole('main')).toHaveFocus();
+  });
 });

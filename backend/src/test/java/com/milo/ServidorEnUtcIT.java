@@ -1,8 +1,10 @@
 package com.milo;
 
 import static com.milo.support.SeedIds.*;
+import static com.milo.support.TurnoSql.turno;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.milo.config.ClockConfig;
 import com.milo.dto.agenda.SlotDisponibleResponse;
 import com.milo.dto.turno.ReservaRequest;
 import com.milo.dto.turno.TurnoResponse;
@@ -10,12 +12,15 @@ import com.milo.repository.TurnoRepository;
 import com.milo.service.AgendaService;
 import com.milo.service.TurnoService;
 import com.milo.support.IntegracionTestBase;
+import jakarta.persistence.EntityManager;
 import java.sql.Time;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.OffsetDateTime;
 import java.time.temporal.TemporalAdjusters;
 import java.util.TimeZone;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -46,6 +51,9 @@ class ServidorEnUtcIT extends IntegracionTestBase {
 
     @Autowired
     TurnoRepository turnoRepository;
+
+    @Autowired
+    EntityManager entityManager;
 
     @BeforeAll
     static void precondicionJvmEnUtc() {
@@ -89,5 +97,34 @@ class ServidorEnUtcIT extends IntegracionTestBase {
         LocalTime guardada = jdbc.queryForObject("select hora_inicio from turnos where id = ?", Time.class,
                 reserva.id()).toLocalTime();
         assertThat(guardada).isEqualTo(reserva.horaInicio());
+    }
+
+    /**
+     * Liberación perezosa (docs/02 §2.4) con la JVM en UTC: el solape horario se evalúa sobre las
+     * horas leídas de la entidad, no con parámetros LocalTime en JPQL (Hibernate los corre 3 hs
+     * en UTC). Se libera el vencido 09:00-10:00 que choca con el slot y NO el 06:00-07:00, que es
+     * justamente el que coincidiría si las horas se corrieran 3 hs.
+     */
+    @Test
+    void laLiberacionPerezosaEncuentraElCheckoutVencidoCorrectoConLaJvmEnUtc() {
+        autenticarComo(cliente(JUAN_CLIENTE, EMAIL_JUAN));
+        LocalDate miercoles = hoy().plusWeeks(3).with(TemporalAdjusters.next(DayOfWeek.WEDNESDAY));
+        OffsetDateTime haceDosMinutos = OffsetDateTime.now(ClockConfig.ZONA_ARGENTINA).minusMinutes(2);
+        UUID vencido = turno(jdbc).cliente(TOMAS_CLIENTE).fecha(miercoles)
+                .horario(LocalTime.of(9, 0), LocalTime.of(10, 0)).estado("PENDIENTE_PAGO").metodoPago(null)
+                .bloqueo(haceDosMinutos).insertar();
+        UUID corridoTresHoras = turno(jdbc).cliente(FLOR_CLIENTE).fecha(miercoles)
+                .horario(LocalTime.of(6, 0), LocalTime.of(7, 0)).estado("PENDIENTE_PAGO").metodoPago(null)
+                .bloqueo(haceDosMinutos).insertar();
+
+        TurnoResponse reserva = turnoService.iniciarReserva(new ReservaRequest(NEGOCIO_BELGRANO, SRV_LIMPIEZA_FACIAL,
+                SOFIA_EMPLEADO, miercoles, LocalTime.of(9, 0)));
+        entityManager.flush();
+
+        assertThat(reserva.estado().name()).isEqualTo("PENDIENTE_PAGO");
+        assertThat(jdbc.queryForObject("select estado from turnos where id = ?", String.class, vencido))
+                .isEqualTo("CANCELADO");
+        assertThat(jdbc.queryForObject("select estado from turnos where id = ?", String.class, corridoTresHoras))
+                .isEqualTo("PENDIENTE_PAGO");
     }
 }

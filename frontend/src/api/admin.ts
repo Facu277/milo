@@ -26,6 +26,18 @@ function useInvalidar(...claves: string[][]) {
   };
 }
 
+/**
+ * Igual que {@link useInvalidar}, pero la mutación termina recién cuando las listas activas se
+ * volvieron a pedir. Se usa al eliminar: el diálogo de confirmación se cierra con la fila ya
+ * fuera del DOM y el foco no queda apuntando a un botón que está por desaparecer.
+ */
+function useInvalidarYEsperar(...claves: string[][]) {
+  const qc = useQueryClient();
+  return async () => {
+    await Promise.all(claves.map((queryKey) => qc.invalidateQueries({ queryKey })));
+  };
+}
+
 // ------------------------------------------------------------------ negocio
 
 export function useNegocioConfig() {
@@ -155,7 +167,7 @@ export function useGuardarFranjaAdmin() {
 }
 
 export function useEliminarFranjaAdmin() {
-  const invalidar = useInvalidar(['admin', 'agendas'], ['publico']);
+  const invalidar = useInvalidarYEsperar(['admin', 'agendas'], ['publico']);
   return useMutation({
     mutationFn: async (id: string) => {
       await api.delete(`/admin/agendas/${id}`);

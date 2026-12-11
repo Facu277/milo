@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -157,7 +157,10 @@ describe('<CheckoutPage /> — datos para transferencia', () => {
     renderCheckout();
     await userEvent.click(await screen.findByRole('tab', { name: /transferencia/i }));
     expect(await screen.findByText(/se venció el tiempo para pagar/i)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /elegir otro horario/i })).toBeInTheDocument();
+    const volver = screen.getByRole('link', { name: /elegir un horario nuevo en barbería & club norte/i });
+    expect(volver).toHaveAttribute('href', '/negocios/n1?servicio=s1&fecha=2026-12-14');
+    // El aviso recibe el foco para que el lector lo lea.
+    await waitFor(() => expect(screen.getByRole('alert').parentElement).toHaveFocus());
   });
 
   it('otros errores (422 NEGOCIO_NO_DISPONIBLE) se muestran y no habilitan el envío del comprobante', async () => {
@@ -168,3 +171,59 @@ describe('<CheckoutPage /> — datos para transferencia', () => {
     expect(screen.getByRole('button', { name: /enviar comprobante/i })).toBeDisabled();
   });
 });
+
+describe('<CheckoutPage /> — pestañas Mercado Pago / Transferencia (ARIA APG tabs)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('un solo tab stop; flechas izquierda/derecha cambian de pestaña con vuelta; Home/End', async () => {
+    mockearGet(() => Promise.resolve({ data: datosTransferencia() }));
+    renderCheckout();
+    const mp = await screen.findByRole('tab', { name: /mercado pago/i });
+    const tr = screen.getByRole('tab', { name: /transferencia/i });
+    expect(screen.getByRole('tablist')).toHaveAttribute('aria-orientation', 'horizontal');
+    expect(mp).toHaveAttribute('tabindex', '0');
+    expect(tr).toHaveAttribute('tabindex', '-1');
+
+    mp.focus();
+    await userEvent.keyboard('{ArrowRight}');
+    expect(tr).toHaveFocus();
+    expect(tr).toHaveAttribute('aria-selected', 'true');
+    expect(tr).toHaveAttribute('tabindex', '0');
+    expect(mp).toHaveAttribute('tabindex', '-1');
+    expect(screen.getByRole('tabpanel', { name: /transferencia/i })).toBeInTheDocument();
+
+    await userEvent.keyboard('{ArrowRight}');
+    expect(mp).toHaveFocus();
+    expect(screen.getByRole('tabpanel', { name: /mercado pago/i })).toBeInTheDocument();
+    await userEvent.keyboard('{ArrowLeft}');
+    expect(tr).toHaveFocus();
+    await userEvent.keyboard('{Home}');
+    expect(mp).toHaveFocus();
+    expect(mp).toHaveAttribute('aria-selected', 'true');
+    await userEvent.keyboard('{End}');
+    expect(tr).toHaveFocus();
+    expect(tr).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('con 409 TRANSFERENCIA_NO_DISPONIBLE las flechas saltean la pestaña deshabilitada', async () => {
+    mockearGet(() => Promise.reject(error(409, 'TRANSFERENCIA_NO_DISPONIBLE', 'El negocio no informó CBU ni alias.')));
+    renderCheckout();
+    const tr = await screen.findByRole('tab', { name: /transferencia/i });
+    tr.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(await screen.findByText(/este negocio solo acepta mercado pago/i)).toBeInTheDocument();
+    const mp = screen.getByRole('tab', { name: /mercado pago/i });
+    expect(mp).toHaveAttribute('tabindex', '0');
+    // La pestaña enfocada quedó deshabilitada: el foco pasa a Mercado Pago en vez de perderse.
+    await waitFor(() => expect(mp).toHaveFocus());
+    await userEvent.keyboard('{ArrowRight}');
+    expect(mp).toHaveFocus();
+    await userEvent.keyboard('{End}');
+    expect(mp).toHaveFocus();
+    expect(mp).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: /transferencia/i })).toBeDisabled();
+  });
+});
+

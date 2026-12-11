@@ -185,6 +185,33 @@ public interface TurnoRepository extends JpaRepository<Turno, UUID> {
     @Query("select t from Turno t where t.estado = " + ESTADO + "PENDIENTE_PAGO and t.bloqueoExpiraEn < :ahora")
     List<Turno> bloquearPendientesVencidos(@Param("ahora") OffsetDateTime ahora);
 
+    /**
+     * Liberación perezosa al ocupar un horario: {@code PENDIENTE_PAGO} vencidos
+     * ({@code bloqueoExpiraEn < ahora}, mismo borde que {@link #bloquearPendientesVencidos}) del
+     * MISMO negocio y empleado en la fecha. El solape horario lo filtra el servicio en Java.
+     *
+     * <p><b>Sin parámetros {@code LocalTime} a propósito:</b> con la JVM en UTC y
+     * {@code hibernate.jdbc.time_zone = America/Argentina/Buenos_Aires}, Hibernate corre 3 hs los
+     * parámetros {@code LocalTime} de JPQL (no así la lectura/escritura de las columnas TIME de la
+     * entidad), y la comparación de horas en SQL dejaba de encontrar el vencido (o encontraba
+     * otro). Ver {@code ServidorEnUtcIT}.
+     *
+     * <p>{@code FOR UPDATE} que ESPERA (sin {@code SKIP LOCKED}): si el scheduler o un pago tienen
+     * la fila tomada, la reserva espera su commit y PostgreSQL reevalúa el {@code WHERE} sobre la
+     * versión nueva (ya {@code CANCELADO} → no se devuelve). Con {@code SKIP LOCKED} la fila
+     * salteada seguiría {@code PENDIENTE_PAGO} y el INSERT chocaría al instante con el índice
+     * parcial (409 espurio). {@code order by t.id}: dos reservas que toman las mismas filas lo
+     * hacen en el mismo orden (sin deadlock entre ellas); el scheduler nunca espera.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select t from Turno t where t.negocio.id = :negocioId and t.empleado.id = :empleadoId "
+            + "and t.fecha = :fecha and t.estado = " + ESTADO + "PENDIENTE_PAGO and t.bloqueoExpiraEn < :ahora "
+            + "order by t.id")
+    List<Turno> bloquearPendientesVencidosDeEmpleadoEnFecha(@Param("negocioId") UUID negocioId,
+            @Param("empleadoId") UUID empleadoId,
+            @Param("fecha") LocalDate fecha,
+            @Param("ahora") OffsetDateTime ahora);
+
     // ------------------------------------------------------------------
     // Recordatorio de 48 hs
     // ------------------------------------------------------------------

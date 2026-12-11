@@ -63,6 +63,9 @@ import org.springframework.transaction.annotation.Transactional;
  * nombre), slot realmente libre según {@link AgendaService} (duración dual y buffer incluidos)
  * y, como garantía final ante carreras, {@code uk_turnos_slot_activo} /
  * {@code ex_turnos_sin_solapamiento} traducidas a {@link SlotNoDisponibleException} (409).
+ * Antes de escribir se liberan en la misma transacción los checkouts vencidos que todavía ocupan
+ * ese horario ({@link #liberarBloqueosVencidosQueSolapan}), sin esperar al scheduler; igual en el
+ * alta manual, la reasignación y la reprogramación.
  * {@code metodoPago} queda {@code null} hasta acreditar el pago.
  *
  * <h2>Alta manual del ADMIN (decisión)</h2>
@@ -133,9 +136,10 @@ public class TurnoService {
         Servicio servicio = buscarServicioActivo(negocio, request.servicioId());
         SlotDisponibleResponse slot = resolverSlot(negocio, servicio, request.empleadoId(), request.fecha(),
                 request.horaInicio());
+        UsuarioNegocio empleado = empleadoDelSlot(negocio, slot);
+        liberarBloqueosVencidosQueSolapan(negocio.getId(), slot, request.fecha());
 
-        Turno turno = nuevoTurno(negocio, cliente, empleadoDelSlot(negocio, slot), servicio, request.fecha(), slot,
-                EstadoTurno.PENDIENTE_PAGO);
+        Turno turno = nuevoTurno(negocio, cliente, empleado, servicio, request.fecha(), slot, EstadoTurno.PENDIENTE_PAGO);
         turno.setMontoArs(servicio.getMontoArs());
         turno.setBloqueoExpiraEn(OffsetDateTime.now(clock).plus(reservaProperties.bloqueo()));
         turno = guardar(turno);
@@ -270,9 +274,10 @@ public class TurnoService {
         Servicio servicio = buscarServicioActivo(negocio, request.servicioId());
         SlotDisponibleResponse slot = resolverSlot(negocio, servicio, request.empleadoId(), request.fecha(),
                 request.horaInicio());
+        UsuarioNegocio empleado = empleadoDelSlot(negocio, slot);
+        liberarBloqueosVencidosQueSolapan(negocio.getId(), slot, request.fecha());
 
-        Turno turno = nuevoTurno(negocio, cliente, empleadoDelSlot(negocio, slot), servicio, request.fecha(), slot,
-                EstadoTurno.CONFIRMADO);
+        Turno turno = nuevoTurno(negocio, cliente, empleado, servicio, request.fecha(), slot, EstadoTurno.CONFIRMADO);
         turno.setMontoArs(servicio.getMontoArs());
         turno.setMetodoPago(request.metodoPago());
         turno = guardar(turno);
@@ -313,7 +318,10 @@ public class TurnoService {
         UUID anterior = turno.getEmpleado().getId();
         SlotDisponibleResponse slot = resolverSlot(turno.getNegocio(), turno.getServicio(), request.empleadoId(),
                 turno.getFecha(), turno.getHoraInicio());
-        turno.setEmpleado(empleadoDelSlot(turno.getNegocio(), slot));
+        UsuarioNegocio nuevoPrestador = empleadoDelSlot(turno.getNegocio(), slot);
+        // Antes de modificar el turno: el flush de la liberación no debe volcar el cambio de prestador.
+        liberarBloqueosVencidosQueSolapan(turno.getNegocio().getId(), slot, turno.getFecha());
+        turno.setEmpleado(nuevoPrestador);
         turno.setHoraFin(slot.horaFin());
         turno = guardar(turno);
         log.info("Turno {} reasignado de {} a {} por admin={}", turno.getCodigoReserva(), anterior, slot.empleadoId(),
@@ -345,16 +353,78 @@ public class TurnoService {
     public int liberarBloqueosVencidos() {
         OffsetDateTime ahora = OffsetDateTime.now(clock);
         List<Turno> vencidos = turnoRepository.bloquearPendientesVencidos(ahora);
-        for (Turno turno : vencidos) {
-            ReglasTurno.transicionar(turno, EstadoTurno.CANCELADO);
-            turno.setCanceladoPor(CanceladoPor.SISTEMA_EXPIRACION);
-            turno.setMotivoCancelacion(MOTIVO_EXPIRACION);
-        }
+        vencidos.forEach(TurnoService::cancelarPorExpiracion);
         if (!vencidos.isEmpty()) {
             turnoRepository.saveAll(vencidos);
             log.info("Liberados {} turnos PENDIENTE_PAGO con bloqueo vencido", vencidos.size());
         }
         return vencidos.size();
+    }
+
+    /**
+     * Liberación perezosa (docs/02 §2.4): antes de insertar una reserva, cancela con el MISMO
+     * efecto que {@link #liberarBloqueosVencidos()} los {@code PENDIENTE_PAGO} vencidos del mismo
+     * negocio y empleado cuyo horario se solapa con el slot elegido. Sin esto, entre el
+     * vencimiento y la próxima pasada del scheduler (hasta 60 s) la disponibilidad ya muestra el
+     * slot libre pero {@code uk_turnos_slot_activo} / {@code ex_turnos_sin_solapamiento} todavía
+     * cuentan el checkout vencido y la reserva recibe un 409 espurio.
+     *
+     * <p>Corre en la transacción del llamador: se toman con {@code FOR UPDATE} los vencidos de ese
+     * empleado y fecha (ver {@link TurnoRepository#bloquearPendientesVencidosDeEmpleadoEnFecha}),
+     * se cancelan solo los que se solapan con el slot y se vuelcan con flush ANTES del INSERT, porque Hibernate ejecuta los INSERT antes que los UPDATE del mismo flush
+     * y el nuevo turno chocaría con el vencido todavía activo. Los índices de la BD siguen siendo
+     * la garantía final ante carreras.
+     *
+     * <p>Lo usan todos los caminos que ocupan un horario nuevo: {@link #iniciarReserva},
+     * {@link #crearTurnoManual}, {@link #reasignarEmpleado} y la reprogramación de
+     * {@link CancelacionService}. Se invoca con el slot ya resuelto y todas las validaciones
+     * superadas, y ANTES de modificar cualquier otra entidad que se vaya a volcar después.
+     *
+     * @return cantidad de turnos liberados
+     * @throws SlotNoDisponibleException (409) deadlock (40P01) al tomar las filas: el llamador ya
+     *                                   tiene filas tomadas (p. ej. el turno a reasignar o
+     *                                   reprogramar) y puede cruzarse con otra transacción; se
+     *                                   informa igual que un choque detectado por la BD
+     */
+    int liberarBloqueosVencidosQueSolapan(UUID negocioId, SlotDisponibleResponse slot, LocalDate fecha) {
+        List<Turno> vencidos;
+        try {
+            // El solape se filtra en Java: la consulta no recibe LocalTime (ver el repositorio).
+            vencidos = turnoRepository.bloquearPendientesVencidosDeEmpleadoEnFecha(negocioId, slot.empleadoId(), fecha,
+                    OffsetDateTime.now(clock)).stream()
+                    .filter(t -> seSolapa(t, slot))
+                    .toList();
+        } catch (RuntimeException ex) {
+            if (ReglasTurno.esDeadlock(ex)) {
+                log.info("Deadlock al liberar bloqueos vencidos empleado={} {} {}: se informa slot no disponible",
+                        slot.empleadoId(), fecha, slot.horaInicio());
+                throw new SlotNoDisponibleException();
+            }
+            throw ex;
+        }
+        if (vencidos.isEmpty()) {
+            return 0;
+        }
+        vencidos.forEach(TurnoService::cancelarPorExpiracion);
+        turnoRepository.saveAllAndFlush(vencidos);
+        log.info("Liberación perezosa de {} turnos PENDIENTE_PAGO vencidos negocio={} empleado={} {} {}-{}",
+                vencidos.size(), negocioId, slot.empleadoId(), fecha, slot.horaInicio(), slot.horaFin());
+        return vencidos.size();
+    }
+
+    /**
+     * Rangos semiabiertos {@code [inicio, fin)}, igual que {@code ex_turnos_sin_solapamiento}: un
+     * turno que termina justo cuando empieza el slot (contiguo) no se solapa.
+     */
+    private static boolean seSolapa(Turno turno, SlotDisponibleResponse slot) {
+        return turno.getHoraInicio().isBefore(slot.horaFin()) && turno.getHoraFin().isAfter(slot.horaInicio());
+    }
+
+    /** Único lugar que define el efecto de la expiración del bloqueo (scheduler y liberación perezosa). */
+    private static void cancelarPorExpiracion(Turno turno) {
+        ReglasTurno.transicionar(turno, EstadoTurno.CANCELADO);
+        turno.setCanceladoPor(CanceladoPor.SISTEMA_EXPIRACION);
+        turno.setMotivoCancelacion(MOTIVO_EXPIRACION);
     }
 
     // ------------------------------------------------------------------

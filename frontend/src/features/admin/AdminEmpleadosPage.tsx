@@ -18,6 +18,7 @@ import { Card, PageHeader } from '../../components/ui/Card';
 import { Cargando, ErrorAlert, EstadoConsulta, Vacio } from '../../components/ui/Estados';
 import { Checkbox, Input, Select } from '../../components/ui/Field';
 import { Modal } from '../../components/ui/Modal';
+import { ModalConfirmacion } from '../../components/ui/ModalConfirmacion';
 import { useEnfocarPrimerError } from '../../lib/useEnfocarPrimerError';
 import { hayErrores, validarEmpleado } from './validacion';
 
@@ -27,6 +28,11 @@ export function AdminEmpleadosPage() {
   const { usuario } = useAuth();
   const [editando, setEditando] = useState<Empleado | 'nuevo' | null>(null);
   const [habilitando, setHabilitando] = useState<string | null>(null);
+  const [aDesactivar, setADesactivar] = useState<Empleado | null>(null);
+  const cerrarDesactivar = () => {
+    setADesactivar(null);
+    cambiarActivo.reset();
+  };
   const empleadoHabilitando = empleados.data?.find((e) => e.id === habilitando) ?? null;
 
   return (
@@ -40,7 +46,7 @@ export function AdminEmpleadosPage() {
           </Button>
         }
       />
-      <ErrorAlert error={cambiarActivo.error} className="mb-4" />
+      <ErrorAlert error={aDesactivar ? null : cambiarActivo.error} className="mb-4" />
       <EstadoConsulta consulta={empleados} vacio={<Vacio titulo="Todavía no hay integrantes." />}>
         {(lista) => (
           <ul className="grid gap-4 md:grid-cols-2">
@@ -87,7 +93,8 @@ export function AdminEmpleadosPage() {
                         variante={e.activo ? 'peligro-borde' : 'secundario'}
                         tamanio="sm"
                         disabled={cambiarActivo.isPending}
-                        onClick={() => cambiarActivo.mutate({ id: e.id, activo: !e.activo })}
+                        // Desactivar quita el acceso y lo saca del portal: se confirma (activar no).
+                        onClick={() => (e.activo ? setADesactivar(e) : cambiarActivo.mutate({ id: e.id, activo: true }))}
                         icono={e.activo ? <PowerOff className="size-4" aria-hidden /> : <Power className="size-4" aria-hidden />}
                       >
                         {e.activo ? 'Desactivar' : 'Activar'}
@@ -100,6 +107,20 @@ export function AdminEmpleadosPage() {
           </ul>
         )}
       </EstadoConsulta>
+      <ModalConfirmacion
+        abierto={aDesactivar !== null}
+        titulo="Desactivar integrante"
+        textoConfirmar="Desactivar"
+        cargando={cambiarActivo.isPending}
+        error={cambiarActivo.error}
+        onCerrar={cerrarDesactivar}
+        onConfirmar={() => aDesactivar && cambiarActivo.mutate({ id: aDesactivar.id, activo: false }, { onSuccess: cerrarDesactivar })}
+      >
+        <p>
+          {aDesactivar?.nombreCompleto} no va a poder ingresar a Milo y deja de aparecer como prestador en el portal de reservas hasta que lo
+          vuelvas a activar. Sus turnos ya reservados no se cancelan.
+        </p>
+      </ModalConfirmacion>
       {editando && <EmpleadoModal empleado={editando === 'nuevo' ? null : editando} onCerrar={() => setEditando(null)} />}
       {empleadoHabilitando && <HabilitacionModal empleado={empleadoHabilitando} onCerrar={() => setHabilitando(null)} />}
     </div>
