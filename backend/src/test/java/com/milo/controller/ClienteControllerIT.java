@@ -68,6 +68,25 @@ class ClienteControllerIT extends ControllerIntegracionTestBase {
     }
 
     @Test
+    void conTresCheckoutsAbiertosElCuartoResponde409LimiteReservasPendientesYOtroClientePuedeReservar()
+            throws Exception {
+        LocalDate miercoles = hoy().plusWeeks(3).with(TemporalAdjusters.next(DayOfWeek.WEDNESDAY));
+        // Agenda de Sofía: 09:00-18:00 con 10 min entre turnos de 60 min (slots 09:00, 10:10, 11:20, 12:30...).
+        for (String hora : new String[] {"09:00", "10:10", "11:20"}) {
+            ejecutarJson(post("/api/v1/clientes/me/turnos"), tokenClienteJuan(), reserva(miercoles, hora))
+                    .andExpect(status().isCreated());
+        }
+
+        esProblemDetail(ejecutarJson(post("/api/v1/clientes/me/turnos"), tokenClienteJuan(),
+                reserva(miercoles, "12:30")), 409, "LIMITE_RESERVAS_PENDIENTES");
+        assertThat(jdbc.queryForObject("select count(*) from turnos where cliente_id = ? and fecha = ?",
+                Long.class, JUAN_CLIENTE, miercoles)).isEqualTo(3L);
+        // El límite es por cliente: el mismo horario sigue libre para otra persona.
+        ejecutarJson(post("/api/v1/clientes/me/turnos"), tokenClienteFlor(), reserva(miercoles, "12:30"))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
     void reservaSinCamposObligatoriosResponde400() throws Exception {
         es400DeValidacion(ejecutarJson(post("/api/v1/clientes/me/turnos"), tokenClienteJuan(),
                 "{\"negocioId\":\"" + NEGOCIO_BELGRANO + "\"}"), "servicioId");

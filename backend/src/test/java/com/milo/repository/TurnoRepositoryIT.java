@@ -216,6 +216,33 @@ class TurnoRepositoryIT extends IntegracionTestBase {
     }
 
     @Nested
+    @DisplayName("contarPendientesVigentesDeCliente (límite de checkouts abiertos)")
+    class ContarPendientesVigentes {
+
+        @Test
+        void cuentaSoloPendientesDelClienteConBloqueoVigenteIncluidoElQueVenceExactamenteAhora() {
+            turno(jdbc).fecha(dia).cliente(FLOR_CLIENTE).estado("PENDIENTE_PAGO").metodoPago(null)
+                    .bloqueo(t0.plusMinutes(15)).horario(LocalTime.of(9, 0), LocalTime.of(10, 0)).insertar();
+            turno(jdbc).fecha(dia).cliente(FLOR_CLIENTE).estado("PENDIENTE_PAGO").metodoPago(null)
+                    .bloqueo(t0).horario(LocalTime.of(10, 0), LocalTime.of(11, 0)).insertar();
+            // No cuentan: vencido por un segundo, de otro cliente, ya confirmado o cancelado por expiración.
+            turno(jdbc).fecha(dia).cliente(FLOR_CLIENTE).estado("PENDIENTE_PAGO").metodoPago(null)
+                    .bloqueo(t0.minusSeconds(1)).horario(LocalTime.of(11, 0), LocalTime.of(12, 0)).insertar();
+            turno(jdbc).fecha(dia).cliente(TOMAS_CLIENTE).estado("PENDIENTE_PAGO").metodoPago(null)
+                    .bloqueo(t0.plusMinutes(15)).horario(LocalTime.of(12, 0), LocalTime.of(13, 0)).insertar();
+            turno(jdbc).fecha(dia).cliente(FLOR_CLIENTE).horario(LocalTime.of(13, 0), LocalTime.of(14, 0))
+                    .insertar();
+            turno(jdbc).fecha(dia).cliente(FLOR_CLIENTE).estado("CANCELADO").metodoPago(null)
+                    .bloqueo(t0.plusMinutes(15)).cancelado("SISTEMA_EXPIRACION", "Vencido")
+                    .horario(LocalTime.of(14, 0), LocalTime.of(15, 0)).insertar();
+
+            assertThat(turnoRepository.contarPendientesVigentesDeCliente(FLOR_CLIENTE, t0)).isEqualTo(2L);
+            assertThat(turnoRepository.contarPendientesVigentesDeCliente(TOMAS_CLIENTE, t0)).isEqualTo(1L);
+            assertThat(turnoRepository.contarPendientesVigentesDeCliente(JUAN_CLIENTE, t0)).isZero();
+        }
+    }
+
+    @Nested
     @DisplayName("Candidatos al recordatorio de 48 hs")
     class CandidatosRecordatorio {
 

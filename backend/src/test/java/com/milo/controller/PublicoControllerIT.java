@@ -38,6 +38,20 @@ class PublicoControllerIT extends ControllerIntegracionTestBase {
     }
 
     @Test
+    void unaRutaBajoPublicoQueNoEstaEnLaListaExplicitaExigeAutenticacion() throws Exception {
+        // Las rutas GET públicas son explícitas: cualquier otra bajo /publico no queda abierta.
+        es401(ejecutar(get("/api/v1/publico/negocios/" + NEGOCIO_BELGRANO + "/turnos"), null));
+        es401(ejecutar(get("/api/v1/publico/clientes"), null));
+        es401(ejecutar(get("/api/v1/publico/negocios/" + NEGOCIO_BELGRANO + "/servicios/" + SRV_LIMPIEZA_FACIAL
+                + "/disponibilidad/extra"), null));
+    }
+
+    @Test
+    void unaRutaGetPublicaNoHabilitaOtrosMetodosSinToken() throws Exception {
+        es401(ejecutarJson(post("/api/v1/publico/negocios"), null, "{}"));
+    }
+
+    @Test
     void negocioDeshabilitadoNoSeExponeEnElPortal() throws Exception {
         esProblemDetail(ejecutar(get("/api/v1/publico/negocios/" + NEGOCIO_KINESIO), null), 404,
                 "RECURSO_NO_ENCONTRADO");
