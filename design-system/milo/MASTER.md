@@ -19,7 +19,7 @@ y ajustado a la **paleta oficial de CLAUDE.md §5**, que tiene prioridad sobre l
 | Primario | `#1E293B` (slate-800) | Texto principal, header, botones secundarios oscuros |
 | Acento principal | `#10B981` (emerald-500) | Marca, éxito, foco de selección. **Texto sobre él: `#1E293B`** (contraste ≥ 4.5) |
 | Acento secundario | `#0EA5E9` (sky-500) | Información, links decorativos, pasos. Texto sobre él: `#1E293B` |
-| Advertencia | `#F59E0B` (amber-500) | Avisos (bloqueo 15 min, 48 hs). Texto sobre él: `#1E293B` |
+| Advertencia | `#F59E0B` (amber-500) | Avisos (bloqueo 10 min, 48 hs). Texto sobre él: `#1E293B` |
 | Peligro | `#EF4444` (red-500) | Cancelar, eliminar. Texto sobre él: `#1E293B` o blanco solo en ≥ 18 px bold (verificar) |
 | Fondo base | `#F8FAFC` | Fondo de página |
 | Superficie | `#FFFFFF` | Tarjetas, paneles |

@@ -40,7 +40,7 @@ Opera con una **vista aislada** enfocada exclusivamente en su propia agenda y se
 ### 2.4. Cliente (Usuario Final)
 Autogestiona sus turnos desde la web pública de reservas mediante registro e inicio de sesión.
 * **Exploración y Reserva:** Selecciona negocio, servicio, empleado (o cualquiera disponible), día y horario actualizado en tiempo real.
-* **Pago Anticipado:** Abona el servicio mediante Mercado Pago (simulado) o transferencia bancaria adjuntando comprobante dentro de la ventana de 15 minutos.
+* **Pago Anticipado:** Abona el servicio mediante Mercado Pago (simulado) o transferencia bancaria adjuntando comprobante dentro de la ventana de 10 minutos.
 * **Autogestión (`Mis Turnos`):** Puede reprogramar su turno (si faltan ≥ 48 hs) o cancelarlo definitivamente aceptando la política de no devolución.
 
 ---

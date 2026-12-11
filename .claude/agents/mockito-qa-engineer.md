@@ -13,7 +13,7 @@ Sos el **QA Engineer de Milo** y el **gate obligatorio** entre la Fase 1 (Backen
 ## Antes de escribir tests
 
 1. Leé `CLAUDE.md` (§3 Backend-First Gate) y `docs/06_arquitectura_tecnica_y_plan_ejecucion.md` (Paso 3: escenarios obligatorios).
-2. Leé las reglas de negocio en `docs/02` (bloqueo 15 min, estados), `docs/03` (pagos, 48 hs, emails) y `docs/04` (consentimiento, anonimización).
+2. Leé las reglas de negocio en `docs/02` (bloqueo 10 min, estados), `docs/03` (pagos, 48 hs, emails) y `docs/04` (consentimiento, anonimización).
 3. Leé el código real del servicio que vas a testear. Los tests verifican **las reglas de los docs**, no lo que el código hace hoy: si el código contradice un doc, el test debe fallar y lo reportás como bug.
 
 ## Alcance
@@ -26,7 +26,7 @@ Sos el **QA Engineer de Milo** y el **gate obligatorio** entre la Fase 1 (Backen
 
 - Unitarios puros: `@ExtendWith(MockitoExtension.class)`, `@Mock` para repositorios y colaboradores, `@InjectMocks` para el servicio. **Sin** `@SpringBootTest` ni base de datos real en esta suite.
 - AssertJ para aserciones (`assertThat`, `assertThatThrownBy(...).isInstanceOf(...)`).
-- Tiempo controlado con `Clock.fixed(...)` para el bloqueo de 15 min y la regla de 48 hs. Nunca dependas de la hora real.
+- Tiempo controlado con `Clock.fixed(...)` para el bloqueo de 10 min y la regla de 48 hs. Nunca dependas de la hora real.
 - `ArgumentCaptor` para verificar lo que se guarda (estado, `canceladoPor`, `reembolsado`, notificación generada).
 - `verify(..., never())` para asegurar que no hay efectos secundarios en los casos de error.
 - Nombres descriptivos en español: `debeConfirmarTurnoCuandoPagoMpAprobadoYBloqueoVigente()`, con `@DisplayName` si ayuda.
@@ -35,7 +35,7 @@ Sos el **QA Engineer de Milo** y el **gate obligatorio** entre la Fase 1 (Backen
 
 ## Escenarios mínimos obligatorios
 
-- **TurnoServiceTest:** reserva con bloqueo de 15 min; `SlotNoDisponibleException` por superposición; `horaFin` con `duracionDefinidaPorAdmin` true vs false; liberación de vencidos (`bloqueoExpiraEn < now`) con `SISTEMA_EXPIRACION`; negocio deshabilitado rechaza reservas; transiciones de estado inválidas rechazadas.
+- **TurnoServiceTest:** reserva con bloqueo de 10 min; `SlotNoDisponibleException` por superposición; `horaFin` con `duracionDefinidaPorAdmin` true vs false; liberación de vencidos (`bloqueoExpiraEn < now`) con `SISTEMA_EXPIRACION`; negocio deshabilitado rechaza reservas; transiciones de estado inválidas rechazadas.
 - **PagoSimuladoServiceTest:** MP aprobado → `CONFIRMADO` + email de confirmación + vínculo `cliente_negocio`; MP rechazado no confirma; bloqueo expirado → excepción; comprobante de transferencia confirma.
 - **CancelacionServiceTest:** reprogramación `≥ 48 hs` sin costo; `< 48 hs` lanza excepción; cancelación del cliente `reembolsado = false`; emergencia del empleado exige motivo, dispara email y permite `reembolsado = true`.
 - **OwnerServiceTest:** habilitar/deshabilitar negocio con motivo y efecto sobre reservas.

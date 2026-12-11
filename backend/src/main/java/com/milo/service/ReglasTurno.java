@@ -84,7 +84,7 @@ public final class ReglasTurno {
         return tiempoHastaInicio(turno, ahora).compareTo(anticipacion) >= 0;
     }
 
-    /** Bloqueo de 15 min vigente: vencido = {@code bloqueoExpiraEn < ahora} (docs/02 §2.4). */
+    /** Bloqueo de 10 min vigente: vencido = {@code bloqueoExpiraEn < ahora} (docs/02 §2.4). */
     public static boolean bloqueoVigente(Turno turno, OffsetDateTime ahora) {
         return turno.getBloqueoExpiraEn() != null && !turno.getBloqueoExpiraEn().isBefore(ahora);
     }

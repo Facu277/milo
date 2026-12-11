@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * "Mis Turnos" del CLIENTE autenticado: reserva (checkout con bloqueo de 15 min), consulta,
+ * "Mis Turnos" del CLIENTE autenticado: reserva (checkout con bloqueo de 10 min), consulta,
  * reprogramación y cancelación. El cliente sale del JWT; un turno ajeno responde 404.
  */
 @RestController
@@ -33,7 +33,7 @@ public class ClienteTurnoController {
     private final TurnoService turnoService;
     private final CancelacionService cancelacionService;
 
-    /** Inicia el checkout: turno PENDIENTE_PAGO con {@code bloqueoExpiraEn = now + 15 min}. */
+    /** Inicia el checkout: turno PENDIENTE_PAGO con {@code bloqueoExpiraEn = now + 10 min}. */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public TurnoResponse reservar(@Valid @RequestBody ReservaRequest request) {
@@ -60,7 +60,8 @@ public class ClienteTurnoController {
     /**
      * Cancelación definitiva sin devolución (requiere {@code aceptoNoReembolso = true}). Si el
      * turno espera la decisión del cliente tras una emergencia del negocio, reembolsa el 100 % y
-     * el cuerpo es opcional.
+     * el cuerpo es opcional. Un checkout {@code PENDIENTE_PAGO} se cancela sin cuerpo y libera el
+     * horario al instante ("Cancelar reserva" antes de pagar).
      */
     @PostMapping("/{turnoId}/cancelar")
     public TurnoResponse cancelar(@PathVariable UUID turnoId,

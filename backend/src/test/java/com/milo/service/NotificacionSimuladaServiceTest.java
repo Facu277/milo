@@ -67,7 +67,7 @@ class NotificacionSimuladaServiceTest {
     @BeforeEach
     void setUp() {
         service = new NotificacionSimuladaService(provider, notificacionRepository, turnoRepository,
-                new ReservaProperties(15, 48, 3), authContext);
+                new ReservaProperties(10, 48, 3), authContext);
         negocio = Fixtures.negocio(true);
         negocio.setNombre("Estudio Estético Belgrano");
         negocio.setDireccionLocal("Av. Cabildo 2140, Piso 2, CABA, Argentina");

@@ -8,7 +8,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * Cada 60 s libera los turnos {@code PENDIENTE_PAGO} con el bloqueo de 15 min vencido
+ * Cada 60 s libera los turnos {@code PENDIENTE_PAGO} con el bloqueo de 10 min vencido
  * (docs/02 §2.4). Sin lógica propia: delega en {@link TurnoService#liberarBloqueosVencidos()}.
  */
 @Slf4j

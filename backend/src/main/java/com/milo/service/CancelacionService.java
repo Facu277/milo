@@ -39,7 +39,10 @@ import org.springframework.transaction.annotation.Transactional;
  *       <td>original {@code REPROGRAMADO}; nuevo turno {@code CONFIRMADO} con el mismo pago</td></tr>
  *   <tr><td>Cliente reprograma con {@code < 48 hs}</td>
  *       <td>{@link PoliticaReprogramacionException} (422)</td></tr>
- *   <tr><td>Cliente cancela (cualquier momento)</td>
+ *   <tr><td>Cliente cancela el checkout antes de pagar ({@code PENDIENTE_PAGO})</td>
+ *       <td>{@code CANCELADO}, {@code canceladoPor = CLIENTE}, sin confirmación previa: el
+ *           horario se libera al instante sin esperar los 10 min del bloqueo</td></tr>
+ *   <tr><td>Cliente cancela un turno pagado (cualquier momento)</td>
  *       <td>{@code CANCELADO}, {@code canceladoPor = CLIENTE}, {@code reembolsado = false};
  *           exige {@code aceptoNoReembolso = true} (no se exige si el turno espera su decisión
  *           tras una emergencia: ahí se reembolsa el 100 %)</td></tr>
@@ -146,10 +149,13 @@ public class CancelacionService {
      * Cancelación definitiva por el cliente: sin devolución. Si el turno esperaba su decisión
      * tras una emergencia del negocio, se aplica el reembolso del 100 % (la política nunca
      * perjudica al cliente cuando canceló el negocio) y por eso en ese caso NO se exige
-     * {@code aceptoNoReembolso}: no hay pérdida que aceptar.
+     * {@code aceptoNoReembolso}: no hay pérdida que aceptar. Lo mismo vale para un checkout
+     * {@code PENDIENTE_PAGO} ("Cancelar reserva" antes de pagar): no hubo pago, y cancelar libera
+     * el horario al instante en vez de esperar a que venza el bloqueo.
      *
      * @throws SolicitudInvalidaException        (400) sin {@code aceptoNoReembolso = true} (salvo
-     *                                           turno esperando decisión tras una emergencia)
+     *                                           checkout {@code PENDIENTE_PAGO} o turno esperando
+     *                                           decisión tras una emergencia)
      * @throws TransicionEstadoInvalidaException (422) el turno no está PENDIENTE_PAGO ni CONFIRMADO
      */
     @Transactional
@@ -158,16 +164,19 @@ public class CancelacionService {
         if (ReglasTurno.esperandoDecisionCliente(turno)) {
             return reembolsar(turno, "cliente (eligió cancelar tras la emergencia)");
         }
-        if (request == null || !Boolean.TRUE.equals(request.aceptoNoReembolso())) {
+        // Checkout sin pagar: no hay dinero que retener, el cliente libera el horario al instante.
+        boolean sinPago = turno.getEstado() == EstadoTurno.PENDIENTE_PAGO;
+        if (!sinPago && (request == null || !Boolean.TRUE.equals(request.aceptoNoReembolso()))) {
             throw new SolicitudInvalidaException(CODIGO_CONFIRMACION_NO_REEMBOLSO,
                     "Debés confirmar que entendés que no se devuelve el dinero abonado.");
         }
         ReglasTurno.transicionar(turno, EstadoTurno.CANCELADO);
         turno.setCanceladoPor(CanceladoPor.CLIENTE);
         turno.setReembolsado(false);
-        turno.setMotivoCancelacion(turno.getMetodoPago() != null ? MOTIVO_CLIENTE_CON_PAGO : MOTIVO_CLIENTE_SIN_PAGO);
+        turno.setMotivoCancelacion(sinPago ? MOTIVO_CLIENTE_SIN_PAGO : MOTIVO_CLIENTE_CON_PAGO);
         turnoRepository.save(turno);
-        log.info("Turno {} CANCELADO por el cliente (sin reembolso)", turno.getCodigoReserva());
+        log.info("Turno {} CANCELADO por el cliente ({})", turno.getCodigoReserva(),
+                sinPago ? "checkout abandonado, horario liberado" : "sin reembolso");
         return turnoService.aResponse(turno);
     }
 

@@ -1,7 +1,7 @@
 import { CalendarPlus, CheckCircle2, CreditCard, FileUp, Landmark, Mail, PartyPopper, XCircle } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { useComprobanteTransferencia, useDatosTransferencia, useMiTurno, usePagoMercadoPago } from '../../api/cliente';
+import { useCancelarCheckout, useComprobanteTransferencia, useDatosTransferencia, useMiTurno, usePagoMercadoPago } from '../../api/cliente';
 import { CODIGO_BLOQUEO_EXPIRADO, CODIGO_TRANSFERENCIA_NO_DISPONIBLE, aApiError } from '../../api/errors';
 import type { PagoResponse, Turno } from '../../api/types';
 import { Alert } from '../../components/ui/Alert';
@@ -9,6 +9,7 @@ import { Button } from '../../components/ui/Button';
 import { clasesBoton } from '../../components/ui/clases';
 import { Card, PageHeader } from '../../components/ui/Card';
 import { CuentaRegresiva } from '../../components/ui/CuentaRegresiva';
+import { ModalConfirmacion } from '../../components/ui/ModalConfirmacion';
 import { PASOS_RESERVA } from '../../components/ui/pasos';
 import { Stepper } from '../../components/ui/Stepper';
 import { Cargando, ErrorAlert } from '../../components/ui/Estados';
@@ -20,7 +21,9 @@ import { rutaSelectorDe } from '../../lib/rutas';
 import { useNavegacionRoving } from '../../lib/useNavegacionRoving';
 
 const AVISO_EXPIRADO =
-  'Pasaron los 15 minutos para completar el pago y el horario se liberó. Elegí un horario nuevo para volver a reservar.';
+  'Pasaron los 10 minutos para completar el pago y el horario se liberó. Elegí un horario nuevo para volver a reservar.';
+
+const AVISO_CANCELADA = 'El horario quedó libre y no se te cobró nada. Si querés, elegí otro día u horario.';
 
 const EXTENSIONES = /\.(pdf|jpe?g|png)$/i;
 
@@ -35,6 +38,8 @@ export function CheckoutPage() {
   const turno = useMiTurno(turnoId, { refetchInterval: 15_000 });
   const mp = usePagoMercadoPago();
   const transferencia = useComprobanteTransferencia();
+  const cancelar = useCancelarCheckout(turnoId ?? '');
+  const [confirmandoCancelacion, setConfirmandoCancelacion] = useState(false);
   const [medio, setMedio] = useState<Medio>('MP');
   const [archivo, setArchivo] = useState<File | null>(null);
   const [errorArchivo, setErrorArchivo] = useState<string>();
@@ -97,7 +102,19 @@ export function CheckoutPage() {
     );
   }
 
-  const pagando = mp.isPending || transferencia.isPending;
+  const pagando = mp.isPending || transferencia.isPending || cancelar.isPending;
+
+  // "Cancelar reserva": libera el horario al instante. Salir de la pantalla sin cancelar deja
+  // el horario reservado hasta que termine el contador.
+  const cancelarReserva = () => {
+    cancelar.mutate(undefined, {
+      onSuccess: (cancelado) =>
+        navigate(rutaSelectorDe(cancelado), {
+          replace: true,
+          state: { aviso: AVISO_CANCELADA, tituloAviso: 'Cancelaste la reserva', tipoAviso: 'info' },
+        }),
+    });
+  };
 
   const pagarMp = (resultado: 'APROBADO' | 'RECHAZADO') => {
     transferencia.reset();
@@ -237,9 +254,42 @@ export function CheckoutPage() {
             )}
             {errorPago && errorPago.codigo !== CODIGO_TRANSFERENCIA_NO_DISPONIBLE && <ErrorAlert error={errorPago} className="mt-4" />}
           </Card>
+          <Card className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-xl font-bold">¿No vas a continuar?</h2>
+              <p className="mt-1 text-md text-primary/80">
+                Cancelá la reserva y el horario queda libre al instante. Si solo salís de esta pantalla, el horario sigue reservado hasta que termine el contador.
+              </p>
+            </div>
+            <Button
+              variante="peligro-borde"
+              className="shrink-0"
+              onClick={() => {
+                cancelar.reset();
+                setConfirmandoCancelacion(true);
+              }}
+              disabled={pagando}
+              icono={<XCircle className="size-5" aria-hidden />}
+            >
+              Cancelar reserva
+            </Button>
+          </Card>
         </div>
         <ResumenTurno turno={datos} />
       </div>
+      <ModalConfirmacion
+        abierto={confirmandoCancelacion}
+        titulo="¿Cancelar esta reserva?"
+        textoConfirmar="Sí, cancelar reserva"
+        textoCerrar="No, seguir con el pago"
+        onConfirmar={cancelarReserva}
+        onCerrar={() => setConfirmandoCancelacion(false)}
+        cargando={cancelar.isPending}
+        error={cancelar.error}
+      >
+        <p>El horario se libera ahora mismo y otra persona lo puede reservar.</p>
+        <p>No se te cobra nada porque todavía no pagaste.</p>
+      </ModalConfirmacion>
     </div>
   );
 }

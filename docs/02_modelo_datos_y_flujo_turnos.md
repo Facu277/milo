@@ -20,16 +20,17 @@
 ## 2. Resolución de Concurrencia: Bloqueo Temporal Anti-Duplicación
 
 1. **Consulta de Disponibilidad Previa al Pago:** El cliente selecciona Servicio, Empleado y Día/Hora sobre los horarios realmente libres.
-2. **Bloqueo Temporal (`Lock` de 15 minutos):** Al avanzar a la pantalla de pago, el turno se crea en estado **`PENDIENTE_PAGO`** con `bloqueo_expira_en = now() + 15 minutes`, bloqueando ese bloque horario en PostgreSQL para cualquier otro usuario.
-3. **Confirmación Directa:** Al completarse el pago simulado en Mercado Pago o subirse el comprobante de transferencia dentro de esos 15 minutos, el turno pasa directamente a **`CONFIRMADO`** (sin estado intermedio de aprobación manual por el prestador).
-4. **Expiración Automática:** Una tarea programada en Spring Boot (`@Scheduled(fixedRate = 60000)`) detecta turnos en `PENDIENTE_PAGO` cuyo `bloqueo_expira_en < now()`, los pasa a `CANCELADO` (`cancelado_por = 'SISTEMA_EXPIRACION'`) y libera el horario instantáneamente.
+2. **Bloqueo Temporal (`Lock` de 10 minutos):** Al avanzar a la pantalla de pago, el turno se crea en estado **`PENDIENTE_PAGO`** con `bloqueo_expira_en = now() + 10 minutes`, bloqueando ese bloque horario en PostgreSQL para cualquier otro usuario.
+3. **Confirmación Directa:** Al completarse el pago simulado en Mercado Pago o subirse el comprobante de transferencia dentro de esos 10 minutos, el turno pasa directamente a **`CONFIRMADO`** (sin estado intermedio de aprobación manual por el prestador).
+4. **Cancelación por el Cliente antes de Pagar:** En la pantalla de pago el cliente tiene el botón **"Cancelar reserva"** (con confirmación). Llama a `POST /api/v1/clientes/me/turnos/{turnoId}/cancelar` sin cuerpo: el turno pasa a `CANCELADO` (`cancelado_por = 'CLIENTE'`, motivo "Checkout abandonado por el cliente antes de pagar.", sin emails) y el horario queda libre **al instante**, sin esperar el vencimiento. Si el cliente solo cierra o abandona la pantalla sin cancelar, el horario sigue reservado hasta que venzan los 10 minutos.
+5. **Expiración Automática:** Una tarea programada en Spring Boot (`@Scheduled(fixedRate = 60000)`) detecta turnos en `PENDIENTE_PAGO` cuyo `bloqueo_expira_en < now()`, los pasa a `CANCELADO` (`cancelado_por = 'SISTEMA_EXPIRACION'`) y libera el horario instantáneamente.
    * **Liberación perezosa al ocupar un horario:** como la disponibilidad ya ignora los bloqueos vencidos, los caminos que ocupan un horario nuevo (reserva del cliente, alta manual del ADMIN, reasignación de prestador y reprogramación) no esperan al scheduler: en la misma transacción, con todas las validaciones superadas y antes de escribir, toman con `FOR UPDATE` los `PENDIENTE_PAGO` vencidos del mismo negocio, empleado, fecha y rango horario solapado y les aplican exactamente la misma expiración (`CANCELADO`, `SISTEMA_EXPIRACION`, sin emails). Así el índice único parcial y la exclusion constraint no devuelven un 409 espurio en el minuto posterior al vencimiento, y siguen siendo la garantía final ante operaciones concurrentes.
 
 ---
 
 ## 3. Máquina de Estados del Turno
 
-* **`PENDIENTE_PAGO`**: Horario reservado temporalmente por 15 minutos mientras el cliente completa el checkout.
+* **`PENDIENTE_PAGO`**: Horario reservado temporalmente por 10 minutos mientras el cliente completa el checkout.
 * **`CONFIRMADO`**: Pago acreditado o comprobante adjuntado. Turno firme visible para el Empleado, el Admin y el Cliente.
 * **`EN_CURSO`**: El cliente asistió al local y el Empleado marcó el inicio de la prestación del servicio.
 * **`FINALIZADO`**: El Empleado marcó la conclusión del servicio. Contabiliza en las métricas de turnos completados.

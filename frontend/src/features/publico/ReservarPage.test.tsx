@@ -135,13 +135,25 @@ describe('<ReservarPage /> — vuelta desde un checkout vencido', () => {
   });
 
   it('el aviso "Se venció el tiempo para pagar" es una alerta y recibe el foco', async () => {
-    renderReserva(`servicio=${CORTE.id}&fecha=${hoyArgentina()}`, { aviso: 'Pasaron los 15 minutos para completar el pago y el horario se liberó.' });
+    renderReserva(`servicio=${CORTE.id}&fecha=${hoyArgentina()}`, { aviso: 'Pasaron los 10 minutos para completar el pago y el horario se liberó.' });
     const alerta = await screen.findByRole('alert');
     expect(alerta).toHaveTextContent('Se venció el tiempo para pagar');
     await waitFor(() => expect(alerta.parentElement).toHaveFocus());
     // El selector queda con el mismo servicio y día para elegir un horario nuevo.
     expect(await screen.findByRole('radio', { name: /corte clásico/i })).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByRole('radio', { name: /^Hoy, / })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('tras cancelar la reserva muestra "Cancelaste la reserva" como aviso informativo con foco', async () => {
+    renderReserva(`servicio=${CORTE.id}&fecha=${hoyArgentina()}`, {
+      aviso: 'El horario quedó libre y no se te cobró nada.',
+      tituloAviso: 'Cancelaste la reserva',
+      tipoAviso: 'info',
+    });
+    const titulo = await screen.findByText('Cancelaste la reserva');
+    expect(screen.queryByText('Se venció el tiempo para pagar')).not.toBeInTheDocument();
+    expect(screen.getByText('El horario quedó libre y no se te cobró nada.')).toBeInTheDocument();
+    await waitFor(() => expect(titulo.closest('[tabindex="-1"]')).toHaveFocus());
   });
 });
 
