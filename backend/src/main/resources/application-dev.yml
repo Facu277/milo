@@ -1,0 +1,12 @@
+# Perfil dev: PostgreSQL 19 local vía docker-compose + seed de datos ficticios (V2).
+spring:
+  jpa:
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+
+logging:
+  level:
+    com.milo: DEBUG
+    org.flywaydb: INFO

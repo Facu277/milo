@@ -13,6 +13,7 @@ Dado que **Milo** opera en la República Argentina y recolecta datos personales 
    * Solo se solicitan datos estrictamente necesarios (`nombre_completo`, `email`, `telefono`, `dni` opcional). No se almacenan datos sensibles.
 3. **Finalidad y Confidencialidad Multi-Tenant (Arts. 4 y 10):**
    * Los datos de clientes que reservan en un negocio solo son accesibles para ese comercio. Queda prohibido cruzar carteras entre distintos negocios del SaaS.
+   * Implementación: la tabla `cliente_negocio` vincula cada cliente solo con los negocios donde confirmó turnos; las consultas de cartera del `ADMIN` se filtran siempre por ese vínculo y su `negocio_id`.
 4. **Seguridad de la Información (Art. 9):**
    * Contraseñas hasheadas con `BCryptPasswordEncoder`, tokens JWT firmados, aislamiento por `negocio_id` en repositorios JPA y control de acceso por rol (`@PreAuthorize`).
 5. **Ejercicio de Derechos ARCO (Arts. 14 y 16 — Acceso, Rectificación, Actualización y Supresión):**

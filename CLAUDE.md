@@ -37,15 +37,19 @@ Este archivo define el contexto maestro, la arquitectura tecnológica, las regla
 
 **ESTRICTAMENTE OBLIGATORIO:**
 1. **NO iniciar ni generar código del Frontend (`frontend/`)** hasta que el Backend (`backend/`) esté completamente implementado, compilando sin errores y con **toda la suite de tests unitarios (JUnit 5 + Mockito) ejecutada y aprobada al 100%** mediante `mvn test`.
-2. Cada servicio de negocio (`TurnoService`, `PagoService`, `CancelacionService`, `NegocioService`, `ServicioService`, `AgendaService`, `NotificacionSimuladaService`, `OwnerService`, `PrivacidadArcoService`) debe contar con sus pruebas unitarias en `src/test/java/...` cubriendo casos felices, excepciones de negocio y reglas de borde (bloqueo de 15 min, regla de 48 hs, reembolso por emergencia del empleado, aislamiento multi-tenant).
+2. Cada servicio de negocio (`AuthService`, `OwnerService`, `NegocioService`, `ServicioService`, `AgendaService`, `TurnoService`, `PagoSimuladoService`, `CancelacionService`, `NotificacionSimuladaService`, `MetricasAdminService`, `PrivacidadArcoService`) debe contar con sus pruebas unitarias en `src/test/java/...` cubriendo casos felices, excepciones de negocio y reglas de borde (bloqueo de 15 min, regla de 48 hs, reembolso por emergencia del empleado, aislamiento multi-tenant).
 
 ---
 
 ## 4. Estructura Esperada del Repositorio
 
 ```text
-milo-saas/
+Milo/                         # Raíz del repositorio git
 ├── CLAUDE.md
+├── README.md
+├── .gitignore / .gitattributes
+├── .env.example              # Plantilla de variables (el .env real NO se commitea)
+├── docker-compose.yml        # PostgreSQL 19.0 (postgres:19-alpine)
 ├── docs/
 │   ├── 01_especificacion_negocio_y_roles.md
 │   ├── 02_modelo_datos_y_flujo_turnos.md
@@ -66,7 +70,9 @@ milo-saas/
 
 ## 5. Convenciones de Arquitectura y Código
 
-* **Aislamiento Multi-Tenant:** Toda entidad operativa (`Servicio`, `Empleado`, `AgendaEmpleado`, `Turno`, `NotificacionSimulada`) lleva `negocio_id`. Ningún `ADMIN` ni `EMPLEADO` puede consultar o modificar registros fuera de su `negocio_id`.
+* **Aislamiento Multi-Tenant:** Toda entidad operativa (`Servicio`, `Empleado`, `AgendaEmpleado`, `Turno`, `NotificacionSimulada`) lleva `negocio_id NOT NULL`. Ningún `ADMIN` ni `EMPLEADO` puede consultar o modificar registros fuera de su `negocio_id`.
+* **Cartera de Clientes por Negocio:** `Cliente` es global (una cuenta sirve para varios negocios), pero su visibilidad se resuelve mediante la tabla `cliente_negocio` (`cliente_id`, `negocio_id`, `notas_internas`, `primer_turno_at`). Un `ADMIN` solo ve clientes vinculados a su negocio; el vínculo se crea al confirmarse el primer turno del cliente en ese negocio.
+* **Separación de Servicios:** `PagoSimuladoService` gestiona la acreditación (`PENDIENTE_PAGO → CONFIRMADO`); `CancelacionService` gestiona reprogramaciones, cancelaciones, regla de 48 hs y reembolsos.
 * **Sin Estado `Pendiente a Confirmar`:** Una vez acreditado el pago (Mercado Pago simulado o comprobante de transferencia), el turno pasa directamente de `PENDIENTE_PAGO` a `CONFIRMADO`.
 * **Estados Válidos del Turno:** `PENDIENTE_PAGO`, `CONFIRMADO`, `EN_CURSO`, `FINALIZADO`, `REPROGRAMADO`, `CANCELADO`.
 * **Bloqueo Temporal:** Al iniciar checkout se bloquea el slot por `15 minutos` (`bloqueo_expira_en`). Un scheduler (`@Scheduled`) libera automáticamente los turnos vencidos no abonados.
@@ -105,3 +111,25 @@ Consultar siempre los documentos en `docs/` antes de implementar cada módulo:
 * `docs/04_marco_legal_argentina_ley_25326.md`: Consentimiento expreso, derechos ARCO y cláusula AAIP.
 * `docs/05_datos_ficticios_y_simulacion_mvp.md`: Seed de datos ficticios (`DataInitializer` / Flyway seed) y casos de prueba.
 * `docs/06_arquitectura_tecnica_y_plan_ejecucion.md`: Capas Spring Boot, plan de testing con Mockito y checklist de integración React.
+
+---
+
+## 8. Flujo Git y Versionado
+
+* **Ramas:**
+  * `main`: solo versiones estables y etiquetadas. Nunca se commitea directo.
+  * `develop`: integración. Toda rama de trabajo nace de aquí y vuelve aquí.
+  * `feature/<modulo>`: una por módulo (ej. `feature/turnos-bloqueo-15min`).
+  * `fix/<descripcion>`: correcciones.
+* **Commits:** Conventional Commits en español: `feat(turnos): ...`, `test(pagos): ...`, `fix(...)`, `docs: ...`, `chore: ...`, `refactor: ...`.
+* **Gate:** antes de mergear a `develop` o `main`, `cd backend && mvn clean test` debe pasar al 100%.
+* **Merges:** `git merge --no-ff` para conservar la historia de cada feature.
+* **Tags SemVer en `main`:**
+  * `v0.1.0` Infraestructura (Docker, Maven, Flyway V1/V2)
+  * `v0.2.0` Seguridad JWT y roles
+  * `v0.3.0` Owner, Negocios, Servicios y Agendas
+  * `v0.4.0` Turnos, Pagos, Cancelaciones y Notificaciones
+  * `v0.5.0` Privacidad ARCO
+  * `v0.9.0` Backend completo con suite al 100% → **habilita el Frontend**
+  * `v1.0.0` Frontend React completo (MVP)
+* **Nunca commitear:** `.env`, secretos JWT reales, `target/`, `node_modules/`.
