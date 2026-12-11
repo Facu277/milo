@@ -161,7 +161,7 @@ class AuthServiceTest {
         @Test
         void debeLoguearOwnerSinNegocioId() {
             Owner o = owner();
-            when(ownerRepository.findByEmailIgnoreCase("owner@milo.com")).thenReturn(Optional.of(o));
+            when(ownerRepository.findByEmailNormalizado("owner@milo.com")).thenReturn(Optional.of(o));
             when(passwordEncoder.matches(PASSWORD, HASH)).thenReturn(true);
             stubEmisionToken();
 
@@ -189,7 +189,7 @@ class AuthServiceTest {
         void debeLoguearUsuarioDeNegocioConNegocioIdYNombreDelNegocio(RolSistema rol) {
             Negocio n = negocio(EstadoNegocio.HABILITADO);
             UsuarioNegocio u = usuarioNegocio(rol, n, true);
-            when(usuarioNegocioRepository.findByEmailIgnoreCase("laura@estetica.com")).thenReturn(Optional.of(u));
+            when(usuarioNegocioRepository.findByEmailNormalizado("laura@estetica.com")).thenReturn(Optional.of(u));
             when(passwordEncoder.matches(PASSWORD, HASH)).thenReturn(true);
             stubEmisionToken();
 
@@ -208,7 +208,7 @@ class AuthServiceTest {
         @Test
         void debeLoguearClienteNoAnonimizadoSinNegocioId() {
             Cliente c = cliente();
-            when(clienteRepository.findByEmailIgnoreCaseAndAnonimizadoFalse("juan@mail.com"))
+            when(clienteRepository.findByEmailNormalizadoAndAnonimizadoFalse("juan@mail.com"))
                     .thenReturn(Optional.of(c));
             when(passwordEncoder.matches(PASSWORD, HASH)).thenReturn(true);
             stubEmisionToken();
@@ -219,25 +219,25 @@ class AuthServiceTest {
             assertThat(resp.usuario().id()).isEqualTo(c.getId());
             assertThat(resp.usuario().negocioId()).isNull();
             assertThat(principalEmitido().negocioId()).isNull();
-            verify(ownerRepository).findByEmailIgnoreCase("juan@mail.com");
-            verify(usuarioNegocioRepository).findByEmailIgnoreCase("juan@mail.com");
+            verify(ownerRepository).findByEmailNormalizado("juan@mail.com");
+            verify(usuarioNegocioRepository).findByEmailNormalizado("juan@mail.com");
         }
 
         @Test
         void debeNormalizarEmailConMayusculasYEspaciosAntesDeBuscar() {
             Owner o = owner();
-            when(ownerRepository.findByEmailIgnoreCase("owner@milo.com")).thenReturn(Optional.of(o));
+            when(ownerRepository.findByEmailNormalizado("owner@milo.com")).thenReturn(Optional.of(o));
             when(passwordEncoder.matches(PASSWORD, HASH)).thenReturn(true);
             stubEmisionToken();
 
             authService.login(new LoginRequest("   OWNER@Milo.COM  ", PASSWORD));
 
-            verify(ownerRepository).findByEmailIgnoreCase("owner@milo.com");
+            verify(ownerRepository).findByEmailNormalizado("owner@milo.com");
         }
 
         @Test
         void debeRechazarContrasenaIncorrectaConMensajeGenerico() {
-            when(ownerRepository.findByEmailIgnoreCase("owner@milo.com")).thenReturn(Optional.of(owner()));
+            when(ownerRepository.findByEmailNormalizado("owner@milo.com")).thenReturn(Optional.of(owner()));
             when(passwordEncoder.matches("incorrecta", HASH)).thenReturn(false);
 
             assertThatThrownBy(() -> authService.login(new LoginRequest("owner@milo.com", "incorrecta")))
@@ -260,7 +260,7 @@ class AuthServiceTest {
 
             // Mitigación de enumeración por tiempo: se compara contra un hash ficticio.
             verify(passwordEncoder).matches(PASSWORD, "$2a$10$hashFicticio");
-            verify(clienteRepository).findByEmailIgnoreCaseAndAnonimizadoFalse("nadie@milo.com");
+            verify(clienteRepository).findByEmailNormalizadoAndAnonimizadoFalse("nadie@milo.com");
             verify(jwtService, never()).generarToken(any());
         }
 
@@ -278,7 +278,7 @@ class AuthServiceTest {
 
         @Test
         void debeRechazarPasswordNulaSinLlamarAlEncoder() {
-            when(ownerRepository.findByEmailIgnoreCase("owner@milo.com")).thenReturn(Optional.of(owner()));
+            when(ownerRepository.findByEmailNormalizado("owner@milo.com")).thenReturn(Optional.of(owner()));
 
             assertThatThrownBy(() -> authService.login(new LoginRequest("owner@milo.com", null)))
                     .isInstanceOf(CredencialesInvalidasException.class);
@@ -290,7 +290,7 @@ class AuthServiceTest {
         void debeRechazarCuentaSinHashAlmacenado() {
             Owner o = owner();
             o.setPasswordHash(null);
-            when(ownerRepository.findByEmailIgnoreCase("owner@milo.com")).thenReturn(Optional.of(o));
+            when(ownerRepository.findByEmailNormalizado("owner@milo.com")).thenReturn(Optional.of(o));
 
             assertThatThrownBy(() -> authService.login(new LoginRequest("owner@milo.com", PASSWORD)))
                     .isInstanceOf(CredencialesInvalidasException.class);
@@ -299,7 +299,7 @@ class AuthServiceTest {
         @Test
         void debeLanzarNegocioDeshabilitadoSoloSiLaContrasenaEsCorrecta() {
             UsuarioNegocio u = usuarioNegocio(RolSistema.ADMIN, negocio(EstadoNegocio.DESHABILITADO), true);
-            when(usuarioNegocioRepository.findByEmailIgnoreCase("laura@estetica.com")).thenReturn(Optional.of(u));
+            when(usuarioNegocioRepository.findByEmailNormalizado("laura@estetica.com")).thenReturn(Optional.of(u));
             when(passwordEncoder.matches(PASSWORD, HASH)).thenReturn(true);
 
             assertThatThrownBy(() -> authService.login(new LoginRequest("laura@estetica.com", PASSWORD)))
@@ -312,7 +312,7 @@ class AuthServiceTest {
         @Test
         void noDebeRevelarNegocioDeshabilitadoConContrasenaIncorrecta() {
             UsuarioNegocio u = usuarioNegocio(RolSistema.ADMIN, negocio(EstadoNegocio.DESHABILITADO), true);
-            when(usuarioNegocioRepository.findByEmailIgnoreCase("laura@estetica.com")).thenReturn(Optional.of(u));
+            when(usuarioNegocioRepository.findByEmailNormalizado("laura@estetica.com")).thenReturn(Optional.of(u));
             when(passwordEncoder.matches("incorrecta", HASH)).thenReturn(false);
 
             assertThatThrownBy(() -> authService.login(new LoginRequest("laura@estetica.com", "incorrecta")))
@@ -323,7 +323,7 @@ class AuthServiceTest {
         @Test
         void debeRechazarCuentaInactivaConContrasenaCorrecta() {
             UsuarioNegocio u = usuarioNegocio(RolSistema.EMPLEADO, negocio(EstadoNegocio.HABILITADO), false);
-            when(usuarioNegocioRepository.findByEmailIgnoreCase("laura@estetica.com")).thenReturn(Optional.of(u));
+            when(usuarioNegocioRepository.findByEmailNormalizado("laura@estetica.com")).thenReturn(Optional.of(u));
             when(passwordEncoder.matches(PASSWORD, HASH)).thenReturn(true);
 
             assertThatThrownBy(() -> authService.login(new LoginRequest("laura@estetica.com", PASSWORD)))
@@ -335,7 +335,7 @@ class AuthServiceTest {
         @Test
         void noDebeRevelarCuentaInactivaConContrasenaIncorrecta() {
             UsuarioNegocio u = usuarioNegocio(RolSistema.EMPLEADO, negocio(EstadoNegocio.HABILITADO), false);
-            when(usuarioNegocioRepository.findByEmailIgnoreCase("laura@estetica.com")).thenReturn(Optional.of(u));
+            when(usuarioNegocioRepository.findByEmailNormalizado("laura@estetica.com")).thenReturn(Optional.of(u));
             when(passwordEncoder.matches("incorrecta", HASH)).thenReturn(false);
 
             assertThatThrownBy(() -> authService.login(new LoginRequest("laura@estetica.com", "incorrecta")))
@@ -345,7 +345,7 @@ class AuthServiceTest {
         @Test
         void negocioDeshabilitadoTienePrioridadSobreCuentaInactiva() {
             UsuarioNegocio u = usuarioNegocio(RolSistema.EMPLEADO, negocio(EstadoNegocio.DESHABILITADO), false);
-            when(usuarioNegocioRepository.findByEmailIgnoreCase("laura@estetica.com")).thenReturn(Optional.of(u));
+            when(usuarioNegocioRepository.findByEmailNormalizado("laura@estetica.com")).thenReturn(Optional.of(u));
             when(passwordEncoder.matches(PASSWORD, HASH)).thenReturn(true);
 
             assertThatThrownBy(() -> authService.login(new LoginRequest("laura@estetica.com", PASSWORD)))
@@ -361,13 +361,13 @@ class AuthServiceTest {
                     .isInstanceOf(CredencialesInvalidasException.class)
                     .hasMessage(CredencialesInvalidasException.MENSAJE);
 
-            verify(clienteRepository).findByEmailIgnoreCaseAndAnonimizadoFalse("anon_123@milo.local");
+            verify(clienteRepository).findByEmailNormalizadoAndAnonimizadoFalse("anon_123@milo.local");
             verify(jwtService, never()).generarToken(any());
         }
 
         @Test
         void debeRechazarClienteConContrasenaIncorrecta() {
-            when(clienteRepository.findByEmailIgnoreCaseAndAnonimizadoFalse("juan@mail.com"))
+            when(clienteRepository.findByEmailNormalizadoAndAnonimizadoFalse("juan@mail.com"))
                     .thenReturn(Optional.of(cliente()));
             when(passwordEncoder.matches("incorrecta", HASH)).thenReturn(false);
 
@@ -407,7 +407,7 @@ class AuthServiceTest {
 
         @Test
         void debeRechazarEmailYaRegistradoComoOwner() {
-            when(ownerRepository.existsByEmailIgnoreCase("juan@mail.com")).thenReturn(true);
+            when(ownerRepository.existsByEmailNormalizado("juan@mail.com")).thenReturn(true);
 
             assertThatThrownBy(() -> authService.registrarCliente(registro("juan@mail.com", null, true)))
                     .isInstanceOf(EmailYaRegistradoException.class);
@@ -417,7 +417,7 @@ class AuthServiceTest {
 
         @Test
         void debeRechazarEmailYaRegistradoComoUsuarioDeNegocio() {
-            when(usuarioNegocioRepository.existsByEmailIgnoreCase("juan@mail.com")).thenReturn(true);
+            when(usuarioNegocioRepository.existsByEmailNormalizado("juan@mail.com")).thenReturn(true);
 
             assertThatThrownBy(() -> authService.registrarCliente(registro("juan@mail.com", null, true)))
                     .isInstanceOf(EmailYaRegistradoException.class);
@@ -427,7 +427,7 @@ class AuthServiceTest {
 
         @Test
         void debeRechazarEmailYaRegistradoComoCliente() {
-            when(clienteRepository.existsByEmailIgnoreCase("juan@mail.com")).thenReturn(true);
+            when(clienteRepository.existsByEmailNormalizado("juan@mail.com")).thenReturn(true);
 
             assertThatThrownBy(() -> authService.registrarCliente(registro("juan@mail.com", null, true)))
                     .isInstanceOf(EmailYaRegistradoException.class);
@@ -438,12 +438,12 @@ class AuthServiceTest {
 
         @Test
         void debeChequearEmailRepetidoUsandoElEmailNormalizado() {
-            when(ownerRepository.existsByEmailIgnoreCase("juan@mail.com")).thenReturn(true);
+            when(ownerRepository.existsByEmailNormalizado("juan@mail.com")).thenReturn(true);
 
             assertThatThrownBy(() -> authService.registrarCliente(registro("  JUAN@Mail.com ", null, true)))
                     .isInstanceOf(EmailYaRegistradoException.class);
 
-            verify(ownerRepository).existsByEmailIgnoreCase("juan@mail.com");
+            verify(ownerRepository).existsByEmailNormalizado("juan@mail.com");
         }
 
         @Test
@@ -730,7 +730,7 @@ class AuthServiceTest {
                     passwordEncoder, jwtReal, CLOCK);
             Negocio n = negocio(EstadoNegocio.HABILITADO);
             UsuarioNegocio u = usuarioNegocio(RolSistema.ADMIN, n, true);
-            when(usuarioNegocioRepository.findByEmailIgnoreCase("laura@estetica.com")).thenReturn(Optional.of(u));
+            when(usuarioNegocioRepository.findByEmailNormalizado("laura@estetica.com")).thenReturn(Optional.of(u));
             when(passwordEncoder.matches(PASSWORD, HASH)).thenReturn(true);
             when(usuarioNegocioRepository.findConNegocioByIdAndNegocioId(u.getId(), n.getId()))
                     .thenReturn(Optional.of(u));
