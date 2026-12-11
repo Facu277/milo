@@ -34,7 +34,7 @@
 com.milo
 ├── config/          # SecurityConfig, JwtFilter, CorsConfig, OpenApiConfig
 ├── domain/
-│   ├── entity/      # Entidades JPA (Owner, Negocio, Servicio, UsuarioNegocio, AgendaEmpleado, Cliente, Turno, NotificacionSimulada)
+│   ├── entity/      # Entidades JPA (Owner, Negocio, Servicio, UsuarioNegocio, AgendaEmpleado, Cliente, ClienteNegocio, Turno, NotificacionSimulada)
 │   └── enums/       # RolSistema, EstadoNegocio, EstadoTurno, MetodoPago, TipoNotificacion
 ├── repository/      # Spring Data JPA Repositories con filtros por negocioId
 ├── dto/             # Records Java 21 para Request / Response con Bean Validation (@NotNull, @Email, @AssertTrue)
@@ -45,7 +45,8 @@ com.milo
 │   ├── ServicioService.java
 │   ├── AgendaService.java
 │   ├── TurnoService.java
-│   ├── PagoSimuladoService.java
+│   ├── PagoSimuladoService.java      # Acreditación MP / transferencia → CONFIRMADO
+│   ├── CancelacionService.java       # Reprogramación, cancelación, regla 48 hs, reembolsos
 │   ├── NotificacionSimuladaService.java
 │   ├── MetricasAdminService.java
 │   └── PrivacidadArcoService.java
