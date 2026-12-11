@@ -27,7 +27,8 @@ import org.springframework.web.cors.CorsConfigurationSource;
  *   <li>Públicos: login, registro de cliente, registro de negocio y portal público
  *       ({@code GET /api/v1/publico/**}). Todo lo demás exige autenticación.</li>
  *   <li>Autorización en dos niveles: reglas gruesas por prefijo de URL acá
- *       ({@code /owner/**}, {@code /admin/**}, {@code /empleado/**}) y {@code @PreAuthorize}
+ *       ({@code /owner/**}, {@code /admin/**}, {@code /empleado/**}, {@code /clientes/me/**},
+ *       {@code /pagos/**}) y {@code @PreAuthorize}
  *       por rol en cada controller ({@link EnableMethodSecurity}).</li>
  *   <li>Solo se activa en aplicaciones web servlet: los handlers 401/403 dependen del
  *       {@code HandlerExceptionResolver} de Spring MVC, que no existe con
@@ -79,6 +80,10 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         // El ADMIN también puede prestar servicios y tener agenda propia (docs/01 §2.2).
                         .requestMatchers("/api/v1/empleado/**").hasAnyRole("EMPLEADO", "ADMIN")
+                        .requestMatchers("/api/v1/clientes/me/**").hasRole("CLIENTE")
+                        .requestMatchers("/api/v1/pagos/**").hasRole("CLIENTE")
+                        .requestMatchers("/api/v1/notificaciones-simuladas/**")
+                        .hasAnyRole("CLIENTE", "ADMIN", "OWNER")
                         .anyRequest().authenticated())
                 .addFilterBefore(new JwtAuthenticationFilter(jwtService, authService),
                         UsernamePasswordAuthenticationFilter.class);
