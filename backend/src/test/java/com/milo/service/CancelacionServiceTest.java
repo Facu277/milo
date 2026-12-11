@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -53,6 +54,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -156,6 +158,7 @@ class CancelacionServiceTest {
         verify(turnoRepository, never()).save(any());
         verify(turnoRepository, never()).saveAndFlush(any());
         verify(turnoService, never()).guardar(any());
+        verify(turnoService, never()).liberarBloqueosVencidosQueSolapan(any(), any(), any());
         verifyNoInteractions(notificacionService);
     }
 
@@ -286,6 +289,54 @@ class CancelacionServiceTest {
 
             assertThatThrownBy(() -> service.reprogramarPorCliente(turno.getId(), nuevoHorario(null)))
                     .isInstanceOf(SlotNoDisponibleException.class);
+            verify(turnoService, never()).guardar(any());
+            verify(turnoService, never()).liberarBloqueosVencidosQueSolapan(any(), any(), any());
+            verifyNoInteractions(notificacionService);
+        }
+
+        @Test
+        void liberaLosCheckoutsVencidosDelNuevoHorarioDespuesDeResolverElSlotYAntesDeGuardar() {
+            stubNuevoSlot(sofia, null);
+
+            service.reprogramarPorCliente(turno.getId(), nuevoHorario(null));
+
+            ArgumentCaptor<SlotDisponibleResponse> slot = ArgumentCaptor.forClass(SlotDisponibleResponse.class);
+            InOrder orden = inOrder(turnoRepository, turnoService);
+            orden.verify(turnoRepository).saveAndFlush(turno);
+            orden.verify(turnoService).resolverSlot(negocio, servicio, null, NUEVA_FECHA, LocalTime.of(15, 0));
+            orden.verify(turnoService).empleadoDelSlot(eq(negocio), any());
+            orden.verify(turnoService).liberarBloqueosVencidosQueSolapan(eq(negocio.getId()), slot.capture(),
+                    eq(NUEVA_FECHA));
+            orden.verify(turnoService).guardar(any(Turno.class));
+            assertThat(slot.getValue().empleadoId()).isEqualTo(sofia.getId());
+            assertThat(slot.getValue().horaInicio()).isEqualTo(LocalTime.of(15, 0));
+            assertThat(slot.getValue().horaFin()).isEqualTo(LocalTime.of(16, 0));
+        }
+
+        @Test
+        void conOtroPrestadorLiberaSoloEnLaAgendaDelPrestadorElegido() {
+            stubNuevoSlot(camila, camila.getId());
+
+            service.reprogramarPorCliente(turno.getId(), nuevoHorario(camila.getId()));
+
+            ArgumentCaptor<SlotDisponibleResponse> slot = ArgumentCaptor.forClass(SlotDisponibleResponse.class);
+            verify(turnoService).liberarBloqueosVencidosQueSolapan(eq(negocio.getId()), slot.capture(),
+                    eq(NUEVA_FECHA));
+            assertThat(slot.getValue().empleadoId()).isEqualTo(camila.getId());
+        }
+
+        @Test
+        void siLaLiberacionInformaSlotNoDisponibleNoSeGuardaNiNotifica() {
+            SlotDisponibleResponse slot = new SlotDisponibleResponse(sofia.getId(), sofia.getNombreCompleto(),
+                    LocalTime.of(15, 0), LocalTime.of(16, 0), 60);
+            when(turnoService.resolverSlot(negocio, servicio, null, NUEVA_FECHA, LocalTime.of(15, 0))).thenReturn(slot);
+            when(turnoService.empleadoDelSlot(negocio, slot)).thenReturn(sofia);
+            when(turnoService.liberarBloqueosVencidosQueSolapan(negocio.getId(), slot, NUEVA_FECHA))
+                    .thenThrow(new SlotNoDisponibleException());
+
+            assertThatThrownBy(() -> service.reprogramarPorCliente(turno.getId(), nuevoHorario(null)))
+                    .isInstanceOf(SlotNoDisponibleException.class);
+            verify(turnoService, never()).nuevoTurno(any(), any(), any(), any(), any(), any(), any());
             verify(turnoService, never()).guardar(any());
             verifyNoInteractions(notificacionService);
         }

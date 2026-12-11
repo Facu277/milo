@@ -23,6 +23,7 @@
 2. **Bloqueo Temporal (`Lock` de 15 minutos):** Al avanzar a la pantalla de pago, el turno se crea en estado **`PENDIENTE_PAGO`** con `bloqueo_expira_en = now() + 15 minutes`, bloqueando ese bloque horario en PostgreSQL para cualquier otro usuario.
 3. **Confirmación Directa:** Al completarse el pago simulado en Mercado Pago o subirse el comprobante de transferencia dentro de esos 15 minutos, el turno pasa directamente a **`CONFIRMADO`** (sin estado intermedio de aprobación manual por el prestador).
 4. **Expiración Automática:** Una tarea programada en Spring Boot (`@Scheduled(fixedRate = 60000)`) detecta turnos en `PENDIENTE_PAGO` cuyo `bloqueo_expira_en < now()`, los pasa a `CANCELADO` (`cancelado_por = 'SISTEMA_EXPIRACION'`) y libera el horario instantáneamente.
+   * **Liberación perezosa al ocupar un horario:** como la disponibilidad ya ignora los bloqueos vencidos, los caminos que ocupan un horario nuevo (reserva del cliente, alta manual del ADMIN, reasignación de prestador y reprogramación) no esperan al scheduler: en la misma transacción, con todas las validaciones superadas y antes de escribir, toman con `FOR UPDATE` los `PENDIENTE_PAGO` vencidos del mismo negocio, empleado, fecha y rango horario solapado y les aplican exactamente la misma expiración (`CANCELADO`, `SISTEMA_EXPIRACION`, sin emails). Así el índice único parcial y la exclusion constraint no devuelven un 409 espurio en el minuto posterior al vencimiento, y siguen siendo la garantía final ante operaciones concurrentes.
 
 ---
 
