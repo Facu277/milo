@@ -99,6 +99,30 @@
             <artifactId>spring-security-test</artifactId>
             <scope>test</scope>
         </dependency>
+
+        <!-- ===== Testing de integración (fase verify, maven-failsafe-plugin, clases *IT) =====
+             MockMvc (@AutoConfigureMockMvc vive en su propio módulo en Boot 4) y PostgreSQL
+             real con Testcontainers. Versiones gestionadas por spring-boot-dependencies 4.2. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-testcontainers</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-postgresql</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>
@@ -130,6 +154,45 @@
                         </exclude>
                     </excludes>
                 </configuration>
+            </plugin>
+
+            <!-- Tests de integración (*IT.java): PostgreSQL 19 real con Testcontainers, Flyway V1-V4,
+                 seguridad HTTP y concurrencia. Corren en mvn verify (no en mvn test) y requieren
+                 Docker. Usan el mismo argLine de JaCoCo, así que su cobertura se suma al jacoco.exec
+                 que evalúa la regla check-service. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-failsafe-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>default</id>
+                        <goals>
+                            <goal>integration-test</goal>
+                            <goal>verify</goal>
+                        </goals>
+                        <configuration>
+                            <excludes>
+                                <exclude>**/ServidorEnUtcIT.java</exclude>
+                            </excludes>
+                        </configuration>
+                    </execution>
+                    <!-- Misma app con la JVM en UTC (huso por defecto de un contenedor Docker):
+                         verifica que horas de agenda/turnos no se corran al leer o escribir. -->
+                    <execution>
+                        <id>integracion-servidor-utc</id>
+                        <goals>
+                            <goal>integration-test</goal>
+                            <goal>verify</goal>
+                        </goals>
+                        <configuration>
+                            <includes>
+                                <include>**/ServidorEnUtcIT.java</include>
+                            </includes>
+                            <argLine>@{argLine} -Duser.timezone=UTC</argLine>
+                            <summaryFile>${project.build.directory}/failsafe-reports/failsafe-summary-utc.xml</summaryFile>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
 
             <!-- Cobertura: el reporte se genera en mvn test (target/site/jacoco/index.html).
