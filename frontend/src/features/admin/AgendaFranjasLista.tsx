@@ -29,7 +29,7 @@ export function AgendaFranjasLista({
     <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
       {porDia.map((g) => (
         <Card key={g.dia}>
-          <h3 className="mb-2 font-semibold">{DIAS_SEMANA[g.dia]}</h3>
+          <h2 className="mb-2 font-semibold">{DIAS_SEMANA[g.dia]}</h2>
           <ul className="divide-y divide-primary/10">
             {g.franjas.map((f) => (
               <li key={f.id} className="flex items-start justify-between gap-2 py-2 text-sm">
@@ -38,7 +38,7 @@ export function AgendaFranjasLista({
                     {formatHora(f.horaInicio)} a {formatHora(f.horaFin)} hs
                   </p>
                   {mostrarEmpleado && <p className="text-xs">{f.empleadoNombre}</p>}
-                  <p className="text-xs text-primary/60">
+                  <p className="text-xs text-primary/70">
                     {f.servicioNombre ?? 'Todos sus servicios'} · {f.duracionEfectivaMinutos ? `${f.duracionEfectivaMinutos} min` : 'según servicio'} · intervalo {f.intervaloMinutos} min
                   </p>
                 </div>

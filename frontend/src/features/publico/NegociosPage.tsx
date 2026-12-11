@@ -22,7 +22,7 @@ export function NegociosPage() {
                     </span>
                     <div className="min-w-0">
                       <h2 className="font-semibold">{n.nombre}</h2>
-                      <p className="text-xs text-primary/60">{n.rubro}</p>
+                      <p className="text-xs text-primary/70">{n.rubro}</p>
                     </div>
                   </div>
                   {n.descripcion && <p className="mt-3 text-sm text-primary/80">{n.descripcion}</p>}

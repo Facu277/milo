@@ -33,7 +33,7 @@ export function OwnerDashboard() {
                 <h2 className="mb-3 font-semibold">Ranking de negocios por actividad</h2>
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
-                    <thead className="text-left text-xs uppercase text-primary/60">
+                    <thead className="text-left text-xs uppercase text-primary/70">
                       <tr>
                         <th scope="col" className="py-1">#</th>
                         <th scope="col">Negocio</th>
@@ -60,7 +60,7 @@ export function OwnerDashboard() {
                 </div>
               </Card>
             </div>
-            <p className="text-xs text-primary/60">Generado: {formatFechaHora(m.generadoEn)}</p>
+            <p className="text-xs text-primary/70">Generado: {formatFechaHora(m.generadoEn)}</p>
           </div>
         )}
       </EstadoConsulta>

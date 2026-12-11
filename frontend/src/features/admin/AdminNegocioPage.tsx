@@ -77,7 +77,7 @@ function FormNegocio({ config }: { config: NegocioConfiguracion }) {
         <p className="flex items-center gap-2">
           Estado: <EstadoNegocioBadge estado={config.estado} />
         </p>
-        <p className="text-xs text-primary/60">
+        <p className="text-xs text-primary/70">
           Consentimiento Ley 25.326 otorgado el {formatFechaHora(config.fechaConsentimiento)} · alta {formatFechaHora(config.createdAt)}
         </p>
       </Card>

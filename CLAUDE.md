@@ -56,7 +56,8 @@ Milo/                         # Raíz del repositorio git
 │   ├── 03_pagos_cancelaciones_y_notificaciones.md
 │   ├── 04_marco_legal_argentina_ley_25326.md
 │   ├── 05_datos_ficticios_y_simulacion_mvp.md
-│   └── 06_arquitectura_tecnica_y_plan_ejecucion.md
+│   ├── 06_arquitectura_tecnica_y_plan_ejecucion.md
+│   └── 07_accesibilidad_frontend.md
 ├── backend/                  # Fase 1: Spring Boot 4.2.0 + Maven 3.10.3 + PostgreSQL 19.0
 │   ├── pom.xml
 │   └── src/
@@ -112,6 +113,7 @@ Consultar siempre los documentos en `docs/` antes de implementar cada módulo:
 * `docs/04_marco_legal_argentina_ley_25326.md`: Consentimiento expreso, derechos ARCO y cláusula AAIP.
 * `docs/05_datos_ficticios_y_simulacion_mvp.md`: Seed de datos ficticios (Flyway en `db/seed-dev`, solo perfiles dev/test; producción corre con `SPRING_PROFILES_ACTIVE=prod` sin seed) y casos de prueba.
 * `docs/06_arquitectura_tecnica_y_plan_ejecucion.md`: Capas Spring Boot, plan de testing con Mockito y checklist de integración React.
+* `docs/07_accesibilidad_frontend.md`: Auditoría automática (axe-core), correcciones de accesibilidad, contraste de la paleta y checklist manual con NVDA.
 
 ---
 

@@ -8,7 +8,8 @@ const TONOS: Record<Tono, string> = {
   primario: 'bg-primary text-white ring-primary',
   acento: 'bg-accent/15 text-accent-strong ring-accent/40',
   secundario: 'bg-secondary/15 text-secondary-strong ring-secondary/40',
-  advertencia: 'bg-warning/15 text-warning-strong ring-warning/50',
+  // Fondo al 10 %: con /15 el texto ámbar quedaba en 4,48:1 (< 4,5 de WCAG AA).
+  advertencia: 'bg-warning/10 text-warning-strong ring-warning/50',
   peligro: 'bg-danger/10 text-danger-strong ring-danger/40',
 };
 

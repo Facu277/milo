@@ -1,5 +1,5 @@
 import { Timer } from 'lucide-react';
-import { formatMinSeg } from '../../lib/reglas';
+import { avisoTiempoRestante, formatMinSeg } from '../../lib/reglas';
 import { useCuentaRegresiva } from '../../lib/useCuentaRegresiva';
 
 /** Contador del checkout (15:00 → 00:00) en color de advertencia. */
@@ -36,6 +36,9 @@ export function CuentaRegresiva({
           {texto}
         </p>
         <p className="text-xs">Si no completás el pago antes de que llegue a 00:00, el horario se libera.</p>
+        <p className="sr-only" aria-live="assertive" aria-atomic="true" data-testid="aviso-tiempo">
+          {avisoTiempoRestante(restanteMs)}
+        </p>
       </div>
     </div>
   );

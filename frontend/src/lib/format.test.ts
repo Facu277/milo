@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { capitalizar, formatARS, formatFechaCorta, formatFechaLarga, formatHora, hoyArgentina, montoParaTransferir, sumarDias } from './format';
+import { capitalizar, formatARS, formatFechaCorta, formatFechaLarga, formatHora, hoyArgentina, montoParaTransferir, parsearMontoArs, sumarDias } from './format';
 
 /** Intl separa "$" del número con un espacio no separable (U+00A0); se normaliza para comparar. */
 const normalizar = (s: string) => s.replace(/\u00a0/g, ' ');
@@ -60,5 +60,24 @@ describe('fechas y horas', () => {
   it('suma días de calendario cruzando meses y años', () => {
     expect(sumarDias('2026-12-30', 3)).toBe('2027-01-02');
     expect(sumarDias('2026-03-01', -1)).toBe('2026-02-28');
+  });
+});
+
+describe('parsearMontoArs', () => {
+  it.each([
+    ['15000', 15000],
+    ['15.000', 15000],
+    ['1.234.567', 1234567],
+    ['15.000,50', 15000.5],
+    ['15000,5', 15000.5],
+    ['$ 15.000,00', 15000],
+    ['15000.50', 15000.5],
+    ['1.5', 1.5],
+  ])('"%s" → %d', (texto, esperado) => {
+    expect(parsearMontoArs(texto)).toBe(esperado);
+  });
+
+  it.each(['', '   ', 'quince', '15,000,00', '1.50.0', '-500', '15.00,5'])('"%s" no es un monto válido', (texto) => {
+    expect(parsearMontoArs(texto)).toBeNull();
   });
 });

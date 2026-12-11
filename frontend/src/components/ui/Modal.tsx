@@ -1,9 +1,12 @@
 import { X } from 'lucide-react';
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react';
+
+const ENFOCABLES =
+  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), iframe, [tabindex]:not([tabindex="-1"])';
 
 /**
- * Diálogo modal accesible: role="dialog", aria-modal, foco inicial dentro, Escape cierra y el
- * foco vuelve al elemento que lo abrió.
+ * Diálogo modal accesible: role="dialog", aria-modal, foco inicial dentro, Tab no sale del
+ * diálogo, Escape cierra y el foco vuelve al elemento que lo abrió.
  */
 export function Modal({
   abierto,
@@ -22,22 +25,50 @@ export function Modal({
 }) {
   const idTitulo = useId();
   const ref = useRef<HTMLDivElement>(null);
+  // onCerrar suele ser una función inline: guardarla en una ref evita que cada render del padre
+  // vuelva a correr el efecto (eso devolvía el foco al disparador y lo reubicaba en el primer
+  // campo, p. ej. a mitad de tipear la contraseña en "Suprimir mis datos").
+  const onCerrarRef = useRef(onCerrar);
+  useLayoutEffect(() => {
+    onCerrarRef.current = onCerrar;
+  });
 
   useEffect(() => {
     if (!abierto) return;
     const previo = document.activeElement as HTMLElement | null;
     const nodo = ref.current;
-    const enfocable = nodo?.querySelector<HTMLElement>('input, textarea, select, button:not([data-cerrar])');
+    const enfocable = nodo?.querySelector<HTMLElement>('input:not([disabled]), textarea:not([disabled]), select:not([disabled]), button:not([data-cerrar]):not([disabled])');
     (enfocable ?? nodo)?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCerrar();
+      if (e.key === 'Escape') {
+        onCerrarRef.current();
+        return;
+      }
+      // Trampa de foco: Tab y Shift+Tab ciclan dentro del diálogo.
+      if (e.key !== 'Tab' || !nodo) return;
+      const enfocables = [...nodo.querySelectorAll<HTMLElement>(ENFOCABLES)].filter((el) => el.tabIndex >= 0 && !el.closest('[hidden]') && !el.classList.contains('hidden'));
+      const primero = enfocables[0];
+      const ultimo = enfocables[enfocables.length - 1];
+      if (!primero || !ultimo) {
+        e.preventDefault();
+        nodo.focus();
+        return;
+      }
+      const activo = document.activeElement;
+      if (e.shiftKey && (activo === primero || activo === nodo || !nodo.contains(activo))) {
+        e.preventDefault();
+        ultimo.focus();
+      } else if (!e.shiftKey && (activo === ultimo || !nodo.contains(activo))) {
+        e.preventDefault();
+        primero.focus();
+      }
     };
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('keydown', onKey);
       previo?.focus?.();
     };
-  }, [abierto, onCerrar]);
+  }, [abierto]);
 
   if (!abierto) return null;
   return (
@@ -54,7 +85,7 @@ export function Modal({
           <h2 id={idTitulo} className="text-lg font-semibold text-primary">
             {titulo}
           </h2>
-          <button type="button" data-cerrar onClick={onCerrar} className="rounded p-1 text-primary/60 hover:bg-primary/5" aria-label="Cerrar">
+          <button type="button" data-cerrar onClick={onCerrar} className="rounded p-1 text-primary/70 hover:bg-primary/5" aria-label="Cerrar">
             <X className="size-5" aria-hidden />
           </button>
         </div>

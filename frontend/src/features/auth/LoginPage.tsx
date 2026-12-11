@@ -100,7 +100,7 @@ export function LoginPage() {
           </Link>
           .
         </p>
-        <p className="mt-2 text-xs text-primary/60">Por seguridad, la sesión se guarda solo en memoria: si recargás la página tenés que volver a ingresar.</p>
+        <p className="mt-2 text-xs text-primary/70">Por seguridad, la sesión se guarda solo en memoria: si recargás la página tenés que volver a ingresar.</p>
       </Card>
 
       {MOSTRAR_LOGIN_DEMO && (
@@ -120,7 +120,7 @@ export function LoginPage() {
                 <span className="min-w-0">
                   <span className="block text-sm font-semibold">{cuentaEnCurso === c.email ? 'Ingresando…' : `Entrar como ${c.rol === 'EMPLEADO' ? 'Empleado' : c.rol.charAt(0) + c.rol.slice(1).toLowerCase()}`}</span>
                   <span className="block truncate text-xs text-primary/70">{c.nombre}</span>
-                  <span className="block truncate text-xs text-primary/60">{c.detalle}</span>
+                  <span className="block truncate text-xs text-primary/70">{c.detalle}</span>
                 </span>
               </button>
             ))}
@@ -132,7 +132,7 @@ export function LoginPage() {
                 <li key={c.email} className="flex items-center justify-between gap-2 py-2">
                   <span className="min-w-0 text-sm">
                     <span className="font-medium">{c.nombre}</span>
-                    <span className="block truncate text-xs text-primary/60">{c.detalle}</span>
+                    <span className="block truncate text-xs text-primary/70">{c.detalle}</span>
                   </span>
                   <Button variante="secundario" tamanio="sm" onClick={() => ingresarDemo(c)} disabled={login.isPending} cargando={cuentaEnCurso === c.email}>
                     Entrar
