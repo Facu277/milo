@@ -1,24 +1,35 @@
 package com.milo.repository;
 
 import com.milo.domain.entity.Turno;
+import com.milo.repository.projection.ConteoPorCliente;
 import com.milo.repository.projection.ConteoPorEstado;
 import com.milo.repository.projection.ConteoPorNegocio;
 import com.milo.repository.projection.ConteoPorNegocioEstado;
 import com.milo.repository.projection.MontoPorNegocio;
 import com.milo.repository.projection.ResumenTurnosCliente;
+import jakarta.persistence.LockModeType;
+import jakarta.persistence.QueryHint;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.data.repository.query.Param;
 
 /**
- * Turnos. En esta fase: métricas (Owner), cartera del ADMIN y cálculo de disponibilidad.
- * La reserva, el pago y la cancelación se agregan en la fase del motor de turnos.
+ * Turnos: métricas (Owner y Admin), cartera del ADMIN, disponibilidad y motor de turnos
+ * (reserva, pago, cancelación, schedulers). Toda consulta operativa filtra por negocio o por
+ * cliente; un turno ajeno se comporta como inexistente (404).
+ *
+ * <p>Las modificaciones toman el turno con {@code bloquear*} ({@code SELECT ... FOR UPDATE}
+ * sin joins) para serializar pago, cancelación y expiración del mismo turno.
  *
  * <h2>Criterio de facturación bruta ({@link #FACTURABLE})</h2>
  * Un turno suma a la facturación si se pagó y el dinero no se devolvió:
@@ -31,7 +42,8 @@ import org.springframework.data.repository.query.Param;
  *   <li>Siempre con {@code reembolsado = false}.</li>
  *   <li>{@code REPROGRAMADO} NO suma: su pago se traslada al turno nuevo (se contaría dos veces).</li>
  * </ul>
- * Supuesto para el motor de turnos: {@code metodoPago} solo se completa al acreditarse el pago.
+ * Invariante del motor de turnos: {@code metodoPago} solo se completa al acreditarse el pago
+ * (PagoSimuladoService) o en el alta manual confirmada del ADMIN.
  */
 public interface TurnoRepository extends JpaRepository<Turno, UUID> {
 
@@ -111,4 +123,105 @@ public interface TurnoRepository extends JpaRepository<Turno, UUID> {
             + "and (t.canceladoPor is null or t.canceladoPor <> " + CANCELADO_POR + "SISTEMA_EXPIRACION) "
             + "group by t.cliente.id")
     List<ResumenTurnosCliente> resumirPorCliente(@Param("negocioId") UUID negocioId);
+
+    // ------------------------------------------------------------------
+    // Motor de turnos: búsquedas
+    // ------------------------------------------------------------------
+
+    boolean existsByCodigoReserva(String codigoReserva);
+
+    /** Sin filtro de tenant: solo para procesos del sistema (recordatorio de 48 hs). */
+    @EntityGraph(attributePaths = {"negocio", "cliente", "empleado", "servicio"})
+    Optional<Turno> findConDetalleById(UUID id);
+
+    @EntityGraph(attributePaths = {"negocio", "cliente", "empleado", "servicio"})
+    Optional<Turno> findConDetalleByIdAndNegocioId(UUID id, UUID negocioId);
+
+    @EntityGraph(attributePaths = {"negocio", "cliente", "empleado", "servicio"})
+    Optional<Turno> findConDetalleByIdAndClienteId(UUID id, UUID clienteId);
+
+    /** "Mis Turnos" del cliente (todos los negocios), más recientes primero. */
+    @Query("select t from Turno t join fetch t.negocio join fetch t.servicio join fetch t.empleado "
+            + "where t.cliente.id = :clienteId order by t.fecha desc, t.horaInicio desc")
+    List<Turno> findDeCliente(@Param("clienteId") UUID clienteId);
+
+    /** Agenda global del negocio en un rango de fechas (ADMIN) y base de las métricas. */
+    @Query("select t from Turno t join fetch t.servicio join fetch t.empleado join fetch t.cliente "
+            + "where t.negocio.id = :negocioId and t.fecha between :desde and :hasta "
+            + "order by t.fecha, t.horaInicio")
+    List<Turno> findDeNegocioEntreFechas(@Param("negocioId") UUID negocioId,
+            @Param("desde") LocalDate desde,
+            @Param("hasta") LocalDate hasta);
+
+    /** Turnos de un prestador en un rango de fechas (vista aislada del EMPLEADO). */
+    @Query("select t from Turno t join fetch t.servicio join fetch t.empleado join fetch t.cliente "
+            + "where t.negocio.id = :negocioId and t.empleado.id = :empleadoId "
+            + "and t.fecha between :desde and :hasta order by t.fecha, t.horaInicio")
+    List<Turno> findDeEmpleadoEntreFechas(@Param("negocioId") UUID negocioId,
+            @Param("empleadoId") UUID empleadoId,
+            @Param("desde") LocalDate desde,
+            @Param("hasta") LocalDate hasta);
+
+    // ------------------------------------------------------------------
+    // Motor de turnos: bloqueo de fila para modificar
+    // ------------------------------------------------------------------
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select t from Turno t where t.id = :id and t.cliente.id = :clienteId")
+    Optional<Turno> bloquearDeCliente(@Param("id") UUID id, @Param("clienteId") UUID clienteId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select t from Turno t where t.id = :id and t.negocio.id = :negocioId")
+    Optional<Turno> bloquearDeNegocio(@Param("id") UUID id, @Param("negocioId") UUID negocioId);
+
+    /**
+     * PENDIENTE_PAGO con el bloqueo vencido ({@code bloqueoExpiraEn < ahora}) para el
+     * LiberacionBloqueosScheduler. {@code SKIP LOCKED} (timeout -2): si un pago está
+     * tomando el turno en este instante, se lo saltea y se reevalúa en la próxima pasada.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "-2"))
+    @Query("select t from Turno t where t.estado = " + ESTADO + "PENDIENTE_PAGO and t.bloqueoExpiraEn < :ahora")
+    List<Turno> bloquearPendientesVencidos(@Param("ahora") OffsetDateTime ahora);
+
+    // ------------------------------------------------------------------
+    // Recordatorio de 48 hs
+    // ------------------------------------------------------------------
+
+    /**
+     * Candidatos al recordatorio: CONFIRMADO sin cancelación por emergencia pendiente
+     * ({@code canceladoPor is null}) en un rango de fechas; la ventana exacta
+     * {@code (now + 48 h, now + 49 h]} se filtra en el servicio.
+     */
+    @Query("select t from Turno t where t.estado = " + ESTADO + "CONFIRMADO and t.canceladoPor is null "
+            + "and t.fecha between :desde and :hasta")
+    List<Turno> findCandidatosRecordatorio(@Param("desde") LocalDate desde, @Param("hasta") LocalDate hasta);
+
+    @Query("select t from Turno t where t.negocio.id = :negocioId and t.estado = " + ESTADO + "CONFIRMADO "
+            + "and t.canceladoPor is null and t.fecha between :desde and :hasta")
+    List<Turno> findCandidatosRecordatorioDeNegocio(@Param("negocioId") UUID negocioId,
+            @Param("desde") LocalDate desde,
+            @Param("hasta") LocalDate hasta);
+
+    // ------------------------------------------------------------------
+    // Métricas del ADMIN (mismo criterio FACTURABLE que el Owner)
+    // ------------------------------------------------------------------
+
+    @Query("select t from Turno t join fetch t.servicio join fetch t.empleado join fetch t.cliente "
+            + "where t.negocio.id = :negocioId and t.fecha between :desde and :hasta and " + FACTURABLE
+            + " order by t.fecha, t.horaInicio")
+    List<Turno> findFacturablesDeNegocioEntre(@Param("negocioId") UUID negocioId,
+            @Param("desde") LocalDate desde,
+            @Param("hasta") LocalDate hasta);
+
+    @Query("select coalesce(sum(t.montoArs), 0) from Turno t "
+            + "where t.negocio.id = :negocioId and t.fecha between :desde and :hasta and " + FACTURABLE)
+    BigDecimal facturacionDeNegocioEntre(@Param("negocioId") UUID negocioId,
+            @Param("desde") LocalDate desde,
+            @Param("hasta") LocalDate hasta);
+
+    /** Turnos FINALIZADOS por cliente en el negocio (tasa de retención: 2 o más). */
+    @Query("select t.cliente.id as clienteId, count(t) as total from Turno t "
+            + "where t.negocio.id = :negocioId and t.estado = " + ESTADO + "FINALIZADO group by t.cliente.id")
+    List<ConteoPorCliente> contarFinalizadosPorCliente(@Param("negocioId") UUID negocioId);
 }
