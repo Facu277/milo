@@ -21,10 +21,13 @@ milo:
     expiration-minutes: 60
   cors:
     allowed-origins: http://localhost:5173
-  # Todos los MockMvc salen de 127.0.0.1: límite alto para no interferir (el filtro tiene su test propio)
+  # Todos los MockMvc salen de 127.0.0.1 y reutilizan las mismas cuentas del seed: límites altos
+  # para no interferir (LimiteIntentosFilterIT levanta su propio contexto con límites bajos).
   seguridad:
     limite-intentos:
       maximo: 10000
+      maximo-fallidos-por-email: 10000
+      maximo-por-usuario: 10000
   # Sin schedulers: los tests controlan cuándo se liberan bloqueos o se envían recordatorios.
   scheduling:
     enabled: false

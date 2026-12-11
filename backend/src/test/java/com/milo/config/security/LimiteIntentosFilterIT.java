@@ -2,6 +2,9 @@ package com.milo.config.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import static com.milo.support.SeedIds.*;
+
+import com.milo.domain.enums.RolSistema;
 import com.milo.support.PostgresContenedor;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -23,11 +26,14 @@ import tools.jackson.databind.ObjectMapper;
  * {@link LimiteIntentosFilter} cableado en la cadena de seguridad REAL, con Tomcat y tráfico HTTP
  * real: el 429 sale como ProblemDetail con {@code Retry-After}, y la ruta limitada no se puede
  * esquivar codificando caracteres de la URL. Contexto propio con un máximo bajo (2 por ventana).
- * Cada test usa un endpoint distinto porque el contador vive en memoria durante todo el contexto.
+ * Cada test usa un endpoint (o un usuario) distinto porque el contador vive en memoria durante todo
+ * el contexto. Sin {@code @Transactional} (servidor real): los requests limitados usan cuerpos
+ * inválidos (400) para no modificar el seed.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "milo.scheduling.enabled=false",
         "milo.seguridad.limite-intentos.maximo=2",
+        "milo.seguridad.limite-intentos.maximo-por-usuario=2",
         "milo.seguridad.limite-intentos.ventana-segundos=60"})
 @ActiveProfiles("test")
 @DisplayName("LimiteIntentosFilter en la cadena HTTP real (429)")
@@ -40,6 +46,9 @@ class LimiteIntentosFilterIT {
 
     @Autowired
     ObjectMapper objectMapper;
+
+    @Autowired
+    JwtService jwtService;
 
     @DynamicPropertySource
     static void datasource(DynamicPropertyRegistry registry) {
@@ -83,6 +92,47 @@ class LimiteIntentosFilterIT {
     }
 
     @Test
+    void laRectificacionArcoSeLimitaPorUsuarioAunqueSeCodifiqueLaRuta() throws Exception {
+        String tomas = token(new UsuarioAutenticado(TOMAS_CLIENTE, EMAIL_TOMAS, RolSistema.CLIENTE, null));
+        for (int i = 0; i < 2; i++) {
+            assertThat(enviar("PATCH", "/api/v1/clientes/me/privacidad/rectificar", tomas, "{}").statusCode())
+                    .isEqualTo(400);
+        }
+
+        HttpResponse<String> bloqueada = enviar("PATCH", "/api/v1/clientes/me/privacidad/rectific%61r", tomas, "{}");
+
+        assertThat(bloqueada.statusCode()).isEqualTo(429);
+        assertThat(bloqueada.headers().firstValue("Retry-After")).isPresent();
+        assertThat(objectMapper.readTree(bloqueada.body()).get("codigo").asString()).isEqualTo("DEMASIADOS_INTENTOS");
+        // La supresión tiene su propio contador; otro cliente (misma IP) no se ve afectado.
+        String flor = token(new UsuarioAutenticado(FLOR_CLIENTE, EMAIL_FLOR, RolSistema.CLIENTE, null));
+        assertThat(enviar("PATCH", "/api/v1/clientes/me/privacidad/rectificar", flor, "{}").statusCode())
+                .isEqualTo(400);
+        assertThat(enviar("DELETE", "/api/v1/clientes/me/privacidad/suprimir", tomas, "{}").statusCode())
+                .isEqualTo(400);
+    }
+
+    @Test
+    void elAltaDeEmpleadoSeLimitaPorAdmin() throws Exception {
+        String lucia = token(new UsuarioAutenticado(LUCIA_ADMIN, EMAIL_LUCIA, RolSistema.ADMIN, NEGOCIO_BELGRANO));
+        for (int i = 0; i < 2; i++) {
+            assertThat(enviar("POST", "/api/v1/admin/empleados", lucia, "{}").statusCode()).isEqualTo(400);
+        }
+
+        assertThat(enviar("POST", "/api/v1/admin/empleados", lucia, "{}").statusCode()).isEqualTo(429);
+        // El listado (GET) no está limitado.
+        assertThat(enviar("GET", "/api/v1/admin/empleados", lucia, null).statusCode()).isEqualTo(200);
+    }
+
+    @Test
+    void sinTokenLaOperacionLimitadaRespondeLaAutorizacionYNoCuenta() throws Exception {
+        for (int i = 0; i < 4; i++) {
+            assertThat(enviar("PATCH", "/api/v1/clientes/me/privacidad/rectificar", null, "{}").statusCode())
+                    .isEqualTo(401);
+        }
+    }
+
+    @Test
     void elPortalPublicoGetNoSeLimita() throws Exception {
         for (int i = 0; i < 5; i++) {
             HttpResponse<String> respuesta = HTTP.send(HttpRequest.newBuilder(uri("/api/v1/publico/negocios"))
@@ -97,6 +147,24 @@ class LimiteIntentosFilterIT {
                 .POST(HttpRequest.BodyPublishers.ofString(json))
                 .build();
         return HTTP.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> enviar(String metodo, String ruta, String token, String json) throws Exception {
+        HttpRequest.Builder builder = HttpRequest.newBuilder(uri(ruta));
+        if (token != null) {
+            builder.header("Authorization", "Bearer " + token);
+        }
+        if (json != null) {
+            builder.header("Content-Type", "application/json")
+                    .method(metodo, HttpRequest.BodyPublishers.ofString(json));
+        } else {
+            builder.method(metodo, HttpRequest.BodyPublishers.noBody());
+        }
+        return HTTP.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private String token(UsuarioAutenticado usuario) {
+        return jwtService.generarToken(usuario).token();
     }
 
     private URI uri(String ruta) {

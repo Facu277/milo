@@ -141,7 +141,7 @@ class TurnoServiceTest {
 
     private void stubReservaBase() {
         autenticarCliente();
-        when(clienteRepository.findByIdAndAnonimizadoFalse(cliente.getId())).thenReturn(Optional.of(cliente));
+        when(clienteRepository.bloquearPorId(cliente.getId())).thenReturn(Optional.of(cliente));
         when(negocioRepository.findById(negocio.getId())).thenReturn(Optional.of(negocio));
         when(servicioRepository.findByIdAndNegocioId(servicio.getId(), negocio.getId())).thenReturn(Optional.of(servicio));
     }
@@ -188,7 +188,7 @@ class TurnoServiceTest {
         @Test
         void debeRechazarConflictoSiElClienteYaTieneElMaximoDeCheckoutsAbiertos() {
             autenticarCliente();
-            when(clienteRepository.findByIdAndAnonimizadoFalse(cliente.getId())).thenReturn(Optional.of(cliente));
+            when(clienteRepository.bloquearPorId(cliente.getId())).thenReturn(Optional.of(cliente));
             when(turnoRepository.contarPendientesVigentesDeCliente(cliente.getId(), AHORA)).thenReturn(3L);
 
             assertThatThrownBy(() -> service.iniciarReserva(reserva(sofia.getId(), "10:00")))
@@ -304,7 +304,7 @@ class TurnoServiceTest {
         @Test
         void negocioDeshabilitadoRechazaLaReservaSinEscrituras() {
             autenticarCliente();
-            when(clienteRepository.findByIdAndAnonimizadoFalse(cliente.getId())).thenReturn(Optional.of(cliente));
+            when(clienteRepository.bloquearPorId(cliente.getId())).thenReturn(Optional.of(cliente));
             negocio.setEstado(EstadoNegocio.DESHABILITADO);
             negocio.setMotivoSuspension("Documentación pendiente");
             when(negocioRepository.findById(negocio.getId())).thenReturn(Optional.of(negocio));
@@ -320,7 +320,7 @@ class TurnoServiceTest {
         @Test
         void negocioInexistenteResponde404() {
             autenticarCliente();
-            when(clienteRepository.findByIdAndAnonimizadoFalse(cliente.getId())).thenReturn(Optional.of(cliente));
+            when(clienteRepository.bloquearPorId(cliente.getId())).thenReturn(Optional.of(cliente));
             when(negocioRepository.findById(negocio.getId())).thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> service.iniciarReserva(reserva(sofia.getId(), "10:00")))
@@ -329,9 +329,39 @@ class TurnoServiceTest {
         }
 
         @Test
+        void tomaElLockDelClienteAntesDeContarSusCheckoutsAbiertos() {
+            autenticarCliente();
+            when(clienteRepository.bloquearPorId(cliente.getId())).thenReturn(Optional.of(cliente));
+            when(turnoRepository.contarPendientesVigentesDeCliente(cliente.getId(), AHORA)).thenReturn(3L);
+
+            assertThatThrownBy(() -> service.iniciarReserva(reserva(sofia.getId(), "10:00")))
+                    .isInstanceOf(ConflictoException.class);
+
+            // N5: sin el FOR UPDATE previo, checkouts concurrentes del mismo cliente verían el mismo
+            // conteo y superarían el máximo (ver LimitePendientesConcurrenteIT).
+            org.mockito.InOrder orden = org.mockito.Mockito.inOrder(clienteRepository, turnoRepository);
+            orden.verify(clienteRepository).bloquearPorId(cliente.getId());
+            orden.verify(turnoRepository).contarPendientesVigentesDeCliente(cliente.getId(), AHORA);
+            verify(clienteRepository, never()).findByIdAndAnonimizadoFalse(any());
+        }
+
+        @Test
+        void clienteAnonimizadoBloqueadoResponde404SinContarNiEscribir() {
+            autenticarCliente();
+            cliente.setAnonimizado(true);
+            when(clienteRepository.bloquearPorId(cliente.getId())).thenReturn(Optional.of(cliente));
+
+            assertThatThrownBy(() -> service.iniciarReserva(reserva(sofia.getId(), "10:00")))
+                    .isInstanceOf(RecursoNoEncontradoException.class);
+            verify(turnoRepository, never()).contarPendientesVigentesDeCliente(any(), any());
+            verifyNoInteractions(negocioRepository);
+            verificarSinEscrituras();
+        }
+
+        @Test
         void clienteAnonimizadoOInexistenteResponde404() {
             autenticarCliente();
-            when(clienteRepository.findByIdAndAnonimizadoFalse(cliente.getId())).thenReturn(Optional.empty());
+            when(clienteRepository.bloquearPorId(cliente.getId())).thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> service.iniciarReserva(reserva(sofia.getId(), "10:00")))
                     .isInstanceOf(RecursoNoEncontradoException.class);
@@ -342,7 +372,7 @@ class TurnoServiceTest {
         @Test
         void servicioDeOtroNegocioResponde404() {
             autenticarCliente();
-            when(clienteRepository.findByIdAndAnonimizadoFalse(cliente.getId())).thenReturn(Optional.of(cliente));
+            when(clienteRepository.bloquearPorId(cliente.getId())).thenReturn(Optional.of(cliente));
             when(negocioRepository.findById(negocio.getId())).thenReturn(Optional.of(negocio));
             when(servicioRepository.findByIdAndNegocioId(servicio.getId(), negocio.getId())).thenReturn(Optional.empty());
 

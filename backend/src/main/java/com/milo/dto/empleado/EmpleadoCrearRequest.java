@@ -40,8 +40,11 @@ public record EmpleadoCrearRequest(
         email = EmailNormalizer.normalizar(email);
     }
 
+    /** Sin datos personales ni secretos (Ley 25.326): puede terminar en logs o mensajes de error. */
     @Override
     public String toString() {
-        return "EmpleadoCrearRequest[email=" + email + ", rol=" + rol + ", password=***]";
+        return "EmpleadoCrearRequest[nombreCompleto=" + (nombreCompleto != null ? "***" : null)
+                + ", email=" + (email != null ? "***" : null) + ", telefono=" + (telefono != null ? "***" : null)
+                + ", rol=" + rol + ", especializacion=" + especializacion + ", password=***]";
     }
 }

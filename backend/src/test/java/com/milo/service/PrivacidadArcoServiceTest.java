@@ -20,6 +20,7 @@ import ch.qos.logback.core.read.ListAppender;
 import com.milo.config.ReservaProperties;
 import com.milo.config.security.AuthContext;
 import com.milo.config.security.JwtService;
+import com.milo.config.security.LimitesDeIntentos;
 import com.milo.config.security.UsuarioAutenticado;
 import com.milo.domain.entity.Cliente;
 import com.milo.domain.entity.ClienteNegocio;
@@ -45,6 +46,7 @@ import com.milo.exception.ConflictoException;
 import com.milo.exception.ConsentimientoRequeridoException;
 import com.milo.exception.EmailYaRegistradoException;
 import com.milo.exception.MiloException;
+import com.milo.exception.PasswordActualIncorrectaException;
 import com.milo.exception.RecursoNoEncontradoException;
 import com.milo.exception.SolicitudInvalidaException;
 import com.milo.repository.ClienteNegocioRepository;
@@ -96,6 +98,8 @@ class PrivacidadArcoServiceTest {
     private static final String EMAIL = "juan.perez@cliente.test";
     private static final String TELEFONO = "1155550000";
     private static final String DNI = "30123456";
+    /** Contraseña actual del titular (reautenticación de cambio de email y supresión). */
+    private static final String PASSWORD_ACTUAL = "Milo2026!";
     private static final String HASH_ORIGINAL = "$2a$10$hashOriginalDelClienteQueNoDebeSobrevivir0000000000";
     private static final String NOTAS = "Prefiere turnos a la mañana. Alergia a la lavanda.";
     private static final String REGEX_EMAIL_ANONIMO =
@@ -135,6 +139,7 @@ class PrivacidadArcoServiceTest {
                 .thenReturn(new UsuarioAutenticado(cliente.getId(), cliente.getEmail(), RolSistema.CLIENTE, null));
         lenient().when(clienteRepository.saveAndFlush(any(Cliente.class))).thenAnswer(inv -> inv.getArgument(0));
         lenient().when(passwordEncoder.encode(anyString())).thenAnswer(inv -> "$2a$10$nuevo:" + inv.getArgument(0));
+        lenient().when(passwordEncoder.matches(PASSWORD_ACTUAL, HASH_ORIGINAL)).thenReturn(true);
     }
 
     private PrivacidadArcoService nuevoService(PasswordEncoder encoder) {
@@ -167,7 +172,7 @@ class PrivacidadArcoServiceTest {
     }
 
     private static SupresionDatosRequest confirmado() {
-        return new SupresionDatosRequest(true);
+        return new SupresionDatosRequest(true, PASSWORD_ACTUAL);
     }
 
     private void verificarClienteIntacto() {
@@ -394,7 +399,7 @@ class PrivacidadArcoServiceTest {
 
         @Test
         void requestSinNingunDatoResponde400SinTocarRepositorios() {
-            assertThatThrownBy(() -> service.rectificar(new RectificacionDatosRequest(null, null, null, null)))
+            assertThatThrownBy(() -> service.rectificar(new RectificacionDatosRequest(null, null, null, null, null)))
                     .isInstanceOf(SolicitudInvalidaException.class)
                     .extracting(e -> ((MiloException) e).getCodigo()).isEqualTo("RECTIFICACION_VACIA");
             verifyNoInteractions(clienteRepository, notificacionRepository, authService);
@@ -405,7 +410,7 @@ class PrivacidadArcoServiceTest {
             clienteBloqueable();
 
             RectificacionDatosResponse r = service.rectificar(
-                    new RectificacionDatosRequest("  Juan Ignacio Perez ", " 11 4444-3333 ", null, null));
+                    new RectificacionDatosRequest("  Juan Ignacio Perez ", " 11 4444-3333 ", null, null, null));
 
             ArgumentCaptor<Cliente> captor = ArgumentCaptor.forClass(Cliente.class);
             verify(clienteRepository).saveAndFlush(captor.capture());
@@ -431,7 +436,7 @@ class PrivacidadArcoServiceTest {
                     .thenReturn(3);
 
             RectificacionDatosResponse r = service.rectificar(
-                    new RectificacionDatosRequest(null, null, "  Juan.Nuevo@MAIL.com ", null));
+                    new RectificacionDatosRequest(null, null, "  Juan.Nuevo@MAIL.com ", null, PASSWORD_ACTUAL));
 
             assertThat(cliente.getEmail()).isEqualTo("juan.nuevo@mail.com");
             assertThat(r.camposModificados()).containsExactly("email");
@@ -453,7 +458,7 @@ class PrivacidadArcoServiceTest {
             clienteBloqueable();
             when(authService.emailRegistrado("otro@mail.com")).thenReturn(false);
 
-            service.rectificar(new RectificacionDatosRequest(null, null, "otro@mail.com", null));
+            service.rectificar(new RectificacionDatosRequest(null, null, "otro@mail.com", null, PASSWORD_ACTUAL));
 
             verify(notificacionRepository).reasignarDestinatario(cliente.getId(), EMAIL, "otro@mail.com");
         }
@@ -463,7 +468,7 @@ class PrivacidadArcoServiceTest {
             clienteBloqueable();
 
             RectificacionDatosResponse r = service.rectificar(
-                    new RectificacionDatosRequest(null, null, "JUAN.PEREZ@cliente.test", null));
+                    new RectificacionDatosRequest(null, null, "JUAN.PEREZ@cliente.test", null, PASSWORD_ACTUAL));
 
             assertThat(r.emailModificado()).isFalse();
             assertThat(r.camposModificados()).isEmpty();
@@ -481,7 +486,7 @@ class PrivacidadArcoServiceTest {
             clienteBloqueable();
 
             RectificacionDatosResponse r = service.rectificar(
-                    new RectificacionDatosRequest("Juan Perez", TELEFONO, EMAIL, null));
+                    new RectificacionDatosRequest("Juan Perez", TELEFONO, EMAIL, null, PASSWORD_ACTUAL));
 
             assertThat(r.camposModificados()).isEmpty();
             assertThat(r.nuevaSesion()).isNull();
@@ -495,7 +500,7 @@ class PrivacidadArcoServiceTest {
             when(authService.emailRegistrado("lucia.fernandez@milo.test")).thenReturn(true);
 
             assertThatThrownBy(() -> service.rectificar(
-                    new RectificacionDatosRequest("Juan Ignacio", null, "Lucia.Fernandez@milo.test", null)))
+                    new RectificacionDatosRequest("Juan Ignacio", null, "Lucia.Fernandez@milo.test", null, PASSWORD_ACTUAL)))
                     .isInstanceOf(EmailYaRegistradoException.class)
                     .satisfies(e -> {
                         assertThat(((MiloException) e).getCodigo()).isEqualTo(EmailYaRegistradoException.CODIGO);
@@ -514,7 +519,7 @@ class PrivacidadArcoServiceTest {
             when(clienteRepository.saveAndFlush(any(Cliente.class)))
                     .thenThrow(new DataIntegrityViolationException("uk_clientes_email_lower"));
 
-            assertThatThrownBy(() -> service.rectificar(new RectificacionDatosRequest(null, null, "nuevo@mail.com", null)))
+            assertThatThrownBy(() -> service.rectificar(new RectificacionDatosRequest(null, null, "nuevo@mail.com", null, PASSWORD_ACTUAL)))
                     .isInstanceOf(EmailYaRegistradoException.class);
             verify(authService, never()).emitirTokenCliente(any());
             verifyNoInteractions(notificacionRepository);
@@ -524,7 +529,7 @@ class PrivacidadArcoServiceTest {
         void cuentaInexistenteResponde404() {
             when(clienteRepository.bloquearPorId(cliente.getId())).thenReturn(Optional.empty());
 
-            assertThatThrownBy(() -> service.rectificar(new RectificacionDatosRequest("Otro", null, null, null)))
+            assertThatThrownBy(() -> service.rectificar(new RectificacionDatosRequest("Otro", null, null, null, null)))
                     .isInstanceOf(RecursoNoEncontradoException.class);
             verify(clienteRepository, never()).saveAndFlush(any());
             verifyNoInteractions(notificacionRepository, authService);
@@ -535,11 +540,91 @@ class PrivacidadArcoServiceTest {
             cliente.setAnonimizado(true);
             clienteBloqueable();
 
-            assertThatThrownBy(() -> service.rectificar(new RectificacionDatosRequest("Otro", null, "x@mail.com", null)))
+            assertThatThrownBy(() -> service.rectificar(
+                    new RectificacionDatosRequest("Otro", null, "x@mail.com", null, PASSWORD_ACTUAL)))
                     .isInstanceOf(RecursoNoEncontradoException.class);
             assertThat(cliente.getNombreCompleto()).isEqualTo("Juan Perez");
             verify(clienteRepository, never()).saveAndFlush(any());
             verifyNoInteractions(notificacionRepository, authService);
+        }
+
+        // ---- reautenticación del cambio de email (N3) ----
+
+        @Test
+        void cambioDeEmailSinPasswordActualResponde400SinConsultarSiElEmailExiste() {
+            clienteBloqueable();
+
+            assertThatThrownBy(() -> service.rectificar(
+                    new RectificacionDatosRequest(null, null, "nuevo@mail.com", null, null)))
+                    .isInstanceOf(SolicitudInvalidaException.class)
+                    .extracting(e -> ((MiloException) e).getCodigo())
+                    .isEqualTo(PrivacidadArcoService.CODIGO_PASSWORD_ACTUAL_REQUERIDA);
+            assertThatThrownBy(() -> service.rectificar(
+                    new RectificacionDatosRequest(null, null, "nuevo@mail.com", null, "   ")))
+                    .isInstanceOf(SolicitudInvalidaException.class);
+            assertThat(cliente.getEmail()).isEqualTo(EMAIL);
+            verify(clienteRepository, never()).saveAndFlush(any());
+            verifyNoInteractions(authService, notificacionRepository);
+        }
+
+        @Test
+        void cambioDeEmailConPasswordIncorrectaResponde403SinRevelarSiElEmailEstaOcupado() {
+            clienteBloqueable();
+
+            assertThatThrownBy(() -> service.rectificar(
+                    new RectificacionDatosRequest("Juan Ignacio", null, "lucia.fernandez@milo.test", null, "otra")))
+                    .isInstanceOf(PasswordActualIncorrectaException.class)
+                    .satisfies(e -> {
+                        assertThat(((MiloException) e).getStatus().value()).isEqualTo(403);
+                        assertThat(((MiloException) e).getCodigo()).isEqualTo(PasswordActualIncorrectaException.CODIGO);
+                        assertThat(e.getMessage()).doesNotContain("otra");
+                    });
+            verify(passwordEncoder).matches("otra", HASH_ORIGINAL);
+            // Ni el nombre (que venía en el mismo request) se guarda: la operación es atómica.
+            verify(clienteRepository, never()).saveAndFlush(any());
+            verifyNoInteractions(authService, notificacionRepository);
+        }
+
+        @Test
+        void laContrasenaSeVerificaAntesDeConsultarSiElEmailNuevoEstaOcupado() {
+            clienteBloqueable();
+            when(authService.emailRegistrado("nuevo@mail.com")).thenReturn(true);
+
+            assertThatThrownBy(() -> service.rectificar(
+                    new RectificacionDatosRequest(null, null, "nuevo@mail.com", null, PASSWORD_ACTUAL)))
+                    .isInstanceOf(EmailYaRegistradoException.class);
+
+            InOrder orden = inOrder(passwordEncoder, authService);
+            orden.verify(passwordEncoder).matches(PASSWORD_ACTUAL, HASH_ORIGINAL);
+            orden.verify(authService).emailRegistrado("nuevo@mail.com");
+        }
+
+        @Test
+        void cuentaSinHashNoAceptaNingunaContrasena() {
+            cliente.setPasswordHash(null);
+            clienteBloqueable();
+
+            assertThatThrownBy(() -> service.rectificar(
+                    new RectificacionDatosRequest(null, null, "nuevo@mail.com", null, PASSWORD_ACTUAL)))
+                    .isInstanceOf(PasswordActualIncorrectaException.class);
+            verify(passwordEncoder, never()).matches(any(), any());
+        }
+
+        @Test
+        void nombreTelefonoYDniNoPidenContrasena() {
+            clienteBloqueable();
+
+            RectificacionDatosResponse r = service.rectificar(
+                    new RectificacionDatosRequest("Juan Ignacio", "11 4444-3333", null, "40111222", null));
+
+            assertThat(r.camposModificados()).containsExactly("nombreCompleto", "telefono", "dni");
+            verify(passwordEncoder, never()).matches(any(), any());
+        }
+
+        @Test
+        void elToStringDelRequestNoExponeLaContrasena() {
+            assertThat(new RectificacionDatosRequest(null, null, "nuevo@mail.com", null, "S3creta!").toString())
+                    .doesNotContain("S3creta!").doesNotContain("nuevo@mail.com").contains("passwordActual=***");
         }
     }
 
@@ -553,7 +638,7 @@ class PrivacidadArcoServiceTest {
 
         @Test
         void sinConfirmacionResponde400SinTocarNada() {
-            assertThatThrownBy(() -> service.suprimir(new SupresionDatosRequest(false)))
+            assertThatThrownBy(() -> service.suprimir(new SupresionDatosRequest(false, PASSWORD_ACTUAL)))
                     .isInstanceOf(SolicitudInvalidaException.class)
                     .extracting(e -> ((MiloException) e).getCodigo())
                     .isEqualTo(PrivacidadArcoService.CODIGO_CONFIRMACION_SUPRESION);
@@ -563,11 +648,43 @@ class PrivacidadArcoServiceTest {
 
         @Test
         void confirmacionNulaORequestNuloResponde400() {
-            assertThatThrownBy(() -> service.suprimir(new SupresionDatosRequest(null)))
+            assertThatThrownBy(() -> service.suprimir(new SupresionDatosRequest(null, PASSWORD_ACTUAL)))
                     .isInstanceOf(SolicitudInvalidaException.class);
             assertThatThrownBy(() -> service.suprimir(null))
                     .isInstanceOf(SolicitudInvalidaException.class);
             verifyNoInteractions(clienteRepository, turnoRepository, notificacionRepository, clienteNegocioRepository);
+        }
+
+        @Test
+        void sinPasswordActualResponde400SinTurnosNiEscrituras() {
+            clienteBloqueable();
+
+            assertThatThrownBy(() -> service.suprimir(new SupresionDatosRequest(true, null)))
+                    .isInstanceOf(SolicitudInvalidaException.class)
+                    .extracting(e -> ((MiloException) e).getCodigo())
+                    .isEqualTo(PrivacidadArcoService.CODIGO_PASSWORD_ACTUAL_REQUERIDA);
+            verificarClienteIntacto();
+            verifyNoInteractions(turnoRepository, notificacionRepository, clienteNegocioRepository);
+            verificarSinEscriturasDeSupresion();
+        }
+
+        @Test
+        void passwordActualIncorrectaResponde403SinTurnosNiEscrituras() {
+            clienteBloqueable();
+
+            assertThatThrownBy(() -> service.suprimir(new SupresionDatosRequest(true, "incorrecta")))
+                    .isInstanceOf(PasswordActualIncorrectaException.class)
+                    .extracting(e -> ((MiloException) e).getStatus().value()).isEqualTo(403);
+            verificarClienteIntacto();
+            // Se verifica antes de evaluar los turnos: sin contraseña no se revelan sus códigos (409).
+            verifyNoInteractions(turnoRepository, notificacionRepository, clienteNegocioRepository);
+            verificarSinEscriturasDeSupresion();
+        }
+
+        @Test
+        void elToStringDelRequestNoExponeLaContrasena() {
+            assertThat(new SupresionDatosRequest(true, "S3creta!").toString())
+                    .doesNotContain("S3creta!").contains("passwordActual=***");
         }
 
         @Test
@@ -624,6 +741,7 @@ class PrivacidadArcoServiceTest {
             String primero = cliente.getEmail();
 
             Cliente otro = Fixtures.cliente("Maria Gomez", false);
+            otro.setPasswordHash(HASH_ORIGINAL);
             when(authContext.usuarioActual())
                     .thenReturn(new UsuarioAutenticado(otro.getId(), otro.getEmail(), RolSistema.CLIENTE, null));
             when(clienteRepository.bloquearPorId(otro.getId())).thenReturn(Optional.of(otro));
@@ -670,6 +788,7 @@ class PrivacidadArcoServiceTest {
         void elSecretoDescartableEsDistintoEnCadaSupresion() {
             service.suprimir(confirmado());
             Cliente otro = Fixtures.cliente("Maria Gomez", false);
+            otro.setPasswordHash(HASH_ORIGINAL);
             when(authContext.usuarioActual())
                     .thenReturn(new UsuarioAutenticado(otro.getId(), otro.getEmail(), RolSistema.CLIENTE, null));
             when(clienteRepository.bloquearPorId(otro.getId())).thenReturn(Optional.of(otro));
@@ -683,7 +802,7 @@ class PrivacidadArcoServiceTest {
         @Test
         void conBcryptRealLaContrasenaPreviaDejaDeServirYElHashEsInutilizable() {
             BCryptPasswordEncoder bcrypt = new BCryptPasswordEncoder(4);
-            String passwordPrevia = "Milo2026!";
+            String passwordPrevia = PASSWORD_ACTUAL;
             cliente.setPasswordHash(bcrypt.encode(passwordPrevia));
             PrivacidadArcoService conBcrypt = nuevoService(bcrypt);
 
@@ -703,7 +822,7 @@ class PrivacidadArcoServiceTest {
             when(clienteRepository.findByIdAndAnonimizadoFalse(cliente.getId())).thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> service.suprimir(confirmado())).isInstanceOf(RecursoNoEncontradoException.class);
-            assertThatThrownBy(() -> service.rectificar(new RectificacionDatosRequest("Juan Perez", TELEFONO, EMAIL, null)))
+            assertThatThrownBy(() -> service.rectificar(new RectificacionDatosRequest("Juan Perez", TELEFONO, EMAIL, null, PASSWORD_ACTUAL)))
                     .isInstanceOf(RecursoNoEncontradoException.class);
             assertThatThrownBy(() -> service.exportar()).isInstanceOf(RecursoNoEncontradoException.class);
 
@@ -1042,7 +1161,7 @@ class PrivacidadArcoServiceTest {
             clienteBloqueable();
             when(authService.emailRegistrado("juan.nuevo@mail.com")).thenReturn(false);
 
-            service.rectificar(new RectificacionDatosRequest("Juan Ignacio", "11 4444-3333", "juan.nuevo@mail.com", null));
+            service.rectificar(new RectificacionDatosRequest("Juan Ignacio", "11 4444-3333", "juan.nuevo@mail.com", null, PASSWORD_ACTUAL));
 
             sinDatosPersonales(EMAIL, "juan.nuevo@mail.com", TELEFONO, "11 4444-3333", DNI);
         }
@@ -1073,7 +1192,7 @@ class PrivacidadArcoServiceTest {
         @Test
         void registroSinAceptarLaLey25326EsRechazadoSinCrearCuenta() {
             AuthService auth = new AuthService(ownerRepository, usuarioNegocioRepository, clienteRepository,
-                    passwordEncoder, jwtService, CLOCK);
+                    passwordEncoder, jwtService, mock(LimitesDeIntentos.class), CLOCK);
             RegistroClienteRequest sinConsentimiento = new RegistroClienteRequest("Juan Perez", EMAIL, TELEFONO, DNI,
                     "Milo2026!", false);
 
@@ -1127,7 +1246,7 @@ class PrivacidadArcoServiceTest {
         void debeRectificarElDniSinEmitirTokenNiReasignarNotificaciones() {
             clienteBloqueable();
 
-            RectificacionDatosResponse r = service.rectificar(new RectificacionDatosRequest(null, null, null, "40111222"));
+            RectificacionDatosResponse r = service.rectificar(new RectificacionDatosRequest(null, null, null, "40111222", null));
 
             ArgumentCaptor<Cliente> captor = ArgumentCaptor.forClass(Cliente.class);
             verify(clienteRepository).saveAndFlush(captor.capture());
@@ -1144,7 +1263,7 @@ class PrivacidadArcoServiceTest {
         void unDniDe7DigitosTambienEsValido() {
             clienteBloqueable();
 
-            service.rectificar(new RectificacionDatosRequest(null, null, null, "9876543"));
+            service.rectificar(new RectificacionDatosRequest(null, null, null, "9876543", null));
 
             assertThat(cliente.getDni()).isEqualTo("9876543");
         }
@@ -1154,7 +1273,7 @@ class PrivacidadArcoServiceTest {
             cliente.setDni(null);
             clienteBloqueable();
 
-            RectificacionDatosResponse r = service.rectificar(new RectificacionDatosRequest(null, null, null, "40111222"));
+            RectificacionDatosResponse r = service.rectificar(new RectificacionDatosRequest(null, null, null, "40111222", null));
 
             assertThat(r.camposModificados()).containsExactly("dni");
             assertThat(cliente.getDni()).isEqualTo("40111222");
@@ -1164,7 +1283,7 @@ class PrivacidadArcoServiceTest {
         void cadenaVaciaQuitaElDniOpcional() {
             clienteBloqueable();
 
-            RectificacionDatosResponse r = service.rectificar(new RectificacionDatosRequest(null, null, null, ""));
+            RectificacionDatosResponse r = service.rectificar(new RectificacionDatosRequest(null, null, null, "", null));
 
             assertThat(cliente.getDni()).isNull();
             assertThat(r.camposModificados()).containsExactly("dni");
@@ -1177,7 +1296,7 @@ class PrivacidadArcoServiceTest {
             cliente.setDni(null);
             clienteBloqueable();
 
-            RectificacionDatosResponse r = service.rectificar(new RectificacionDatosRequest(null, null, null, ""));
+            RectificacionDatosResponse r = service.rectificar(new RectificacionDatosRequest(null, null, null, "", null));
 
             assertThat(r.camposModificados()).isEmpty();
             verify(clienteRepository, never()).saveAndFlush(any());
@@ -1187,7 +1306,7 @@ class PrivacidadArcoServiceTest {
         void dniNuloNoModificaElActual() {
             clienteBloqueable();
 
-            service.rectificar(new RectificacionDatosRequest("Juan Ignacio", null, null, null));
+            service.rectificar(new RectificacionDatosRequest("Juan Ignacio", null, null, null, null));
 
             assertThat(cliente.getDni()).isEqualTo(DNI);
         }
@@ -1196,7 +1315,7 @@ class PrivacidadArcoServiceTest {
         void mismoDniQueElActualNoGuardaYResponde200() {
             clienteBloqueable();
 
-            RectificacionDatosResponse r = service.rectificar(new RectificacionDatosRequest(null, null, null, DNI));
+            RectificacionDatosResponse r = service.rectificar(new RectificacionDatosRequest(null, null, null, DNI, null));
 
             assertThat(r.camposModificados()).isEmpty();
             assertThat(r.datos().dni()).isEqualTo(DNI);
@@ -1208,7 +1327,7 @@ class PrivacidadArcoServiceTest {
             clienteBloqueable();
 
             RectificacionDatosResponse r = service.rectificar(
-                    new RectificacionDatosRequest("Juan Perez", TELEFONO, EMAIL, DNI));
+                    new RectificacionDatosRequest("Juan Perez", TELEFONO, EMAIL, DNI, PASSWORD_ACTUAL));
 
             assertThat(r.camposModificados()).isEmpty();
             assertThat(r.emailModificado()).isFalse();
@@ -1220,16 +1339,16 @@ class PrivacidadArcoServiceTest {
 
         @Test
         void soloElDniInformadoCuentaComoDatoParaRectificar() {
-            assertThat(new RectificacionDatosRequest(null, null, null, "40111222").isAlgunDatoInformado()).isTrue();
-            assertThat(new RectificacionDatosRequest(null, null, null, "").isAlgunDatoInformado()).isTrue();
-            assertThat(new RectificacionDatosRequest(null, null, null, null).isAlgunDatoInformado()).isFalse();
+            assertThat(new RectificacionDatosRequest(null, null, null, "40111222", null).isAlgunDatoInformado()).isTrue();
+            assertThat(new RectificacionDatosRequest(null, null, null, "", null).isAlgunDatoInformado()).isTrue();
+            assertThat(new RectificacionDatosRequest(null, null, null, null, null).isAlgunDatoInformado()).isFalse();
         }
 
         @Test
         void dniConFormatoInvalidoResponde400SinGuardarAunqueElDtoNoSeHayaValidado() {
             clienteBloqueable();
             for (String invalido : List.of("30.123.456", "123456", "123456789", "30l23456", "DNI30123456")) {
-                assertThatThrownBy(() -> service.rectificar(new RectificacionDatosRequest(null, null, null, invalido)))
+                assertThatThrownBy(() -> service.rectificar(new RectificacionDatosRequest(null, null, null, invalido, null)))
                         .as(invalido)
                         .isInstanceOf(SolicitudInvalidaException.class)
                         .extracting(e -> ((MiloException) e).getCodigo())
@@ -1245,7 +1364,7 @@ class PrivacidadArcoServiceTest {
             DataIntegrityViolationException violacion = new DataIntegrityViolationException("ck_x");
             when(clienteRepository.saveAndFlush(any(Cliente.class))).thenThrow(violacion);
 
-            assertThatThrownBy(() -> service.rectificar(new RectificacionDatosRequest(null, null, null, "40111222")))
+            assertThatThrownBy(() -> service.rectificar(new RectificacionDatosRequest(null, null, null, "40111222", null)))
                     .isSameAs(violacion);
             verify(authService, never()).emitirTokenCliente(any());
         }
@@ -1257,7 +1376,7 @@ class PrivacidadArcoServiceTest {
             when(authService.emitirTokenCliente(cliente)).thenReturn(mock(AuthResponse.class));
 
             RectificacionDatosResponse r = service.rectificar(
-                    new RectificacionDatosRequest(null, null, "juan.nuevo@mail.com", "40111222"));
+                    new RectificacionDatosRequest(null, null, "juan.nuevo@mail.com", "40111222", PASSWORD_ACTUAL));
 
             assertThat(r.camposModificados()).containsExactly("dni", "email");
             assertThat(cliente.getDni()).isEqualTo("40111222");
@@ -1267,7 +1386,7 @@ class PrivacidadArcoServiceTest {
 
         @Test
         void elToStringDelRequestNoExponeElDni() {
-            assertThat(new RectificacionDatosRequest(null, null, null, "40111222").toString())
+            assertThat(new RectificacionDatosRequest(null, null, null, "40111222", null).toString())
                     .doesNotContain("40111222").contains("dni=***");
         }
 
@@ -1281,7 +1400,7 @@ class PrivacidadArcoServiceTest {
             logger.addAppender(appender);
             try {
                 clienteBloqueable();
-                service.rectificar(new RectificacionDatosRequest(null, null, null, "40111222"));
+                service.rectificar(new RectificacionDatosRequest(null, null, null, "40111222", null));
 
                 assertThat(appender.list).isNotEmpty().allSatisfy(e -> assertThat(e.getFormattedMessage())
                         .doesNotContain("40111222").doesNotContain(DNI));

@@ -39,7 +39,8 @@ public interface ClienteRepository extends JpaRepository<Cliente, UUID> {
 
     /**
      * {@code SELECT ... FOR UPDATE} del cliente: serializa rectificación y supresión ARCO de la
-     * misma cuenta (una segunda supresión concurrente ve {@code anonimizado = true}).
+     * misma cuenta (una segunda supresión concurrente ve {@code anonimizado = true}) y los inicios
+     * de checkout concurrentes del mismo cliente (límite de reservas pendientes).
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from Cliente c where c.id = :id")

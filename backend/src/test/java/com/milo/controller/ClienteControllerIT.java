@@ -24,6 +24,9 @@ import org.junit.jupiter.api.Test;
 @DisplayName("HTTP /api/v1/clientes/me")
 class ClienteControllerIT extends ControllerIntegracionTestBase {
 
+    private static final String PASSWORD_JSON = "\"passwordActual\":\"" + PASSWORD_CLIENTE + "\"";
+    private static final String SUPRESION_CONFIRMADA = "{\"confirmo\":true," + PASSWORD_JSON + "}";
+
     @Test
     void sinTokenResponde401() throws Exception {
         es401(ejecutar(get("/api/v1/clientes/me/turnos"), null));
@@ -137,7 +140,7 @@ class ClienteControllerIT extends ControllerIntegracionTestBase {
     @Test
     void supresionConConfirmoFalseResponde400ConProblemDetail() throws Exception {
         es400DeValidacion(ejecutarJson(delete("/api/v1/clientes/me/privacidad/suprimir"), tokenClienteTomas(),
-                "{\"confirmo\":false}"), "confirmo");
+                "{\"confirmo\":false," + PASSWORD_JSON + "}"), "confirmo");
     }
 
     @Test
@@ -150,7 +153,7 @@ class ClienteControllerIT extends ControllerIntegracionTestBase {
     void supresionConfirmadaResponde200YElTokenDejaDeSerVigente() throws Exception {
         String token = tokenClienteTomas();
 
-        ejecutarJson(delete("/api/v1/clientes/me/privacidad/suprimir"), token, "{\"confirmo\":true}")
+        ejecutarJson(delete("/api/v1/clientes/me/privacidad/suprimir"), token, SUPRESION_CONFIRMADA)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.turnosConservados").value(2));
 
@@ -160,7 +163,66 @@ class ClienteControllerIT extends ControllerIntegracionTestBase {
     @Test
     void supresionConTurnosFuturosResponde409() throws Exception {
         esProblemDetail(ejecutarJson(delete("/api/v1/clientes/me/privacidad/suprimir"), tokenClienteJuan(),
-                "{\"confirmo\":true}"), 409, "SUPRESION_CON_TURNOS_ACTIVOS");
+                SUPRESION_CONFIRMADA), 409, "SUPRESION_CON_TURNOS_ACTIVOS");
+    }
+
+    // ---- reautenticación con la contraseña actual (N3) ----
+
+    @Test
+    void supresionSinPasswordActualResponde400() throws Exception {
+        es400DeValidacion(ejecutarJson(delete("/api/v1/clientes/me/privacidad/suprimir"), tokenClienteTomas(),
+                "{\"confirmo\":true}"), "passwordActual");
+        assertThat(jdbc.queryForObject("select anonimizado from clientes where id = ?", Boolean.class,
+                TOMAS_CLIENTE)).isFalse();
+    }
+
+    @Test
+    void supresionConPasswordIncorrectaResponde403YNoAnonimizaNiCierraLaSesion() throws Exception {
+        String token = tokenClienteTomas();
+
+        esProblemDetail(ejecutarJson(delete("/api/v1/clientes/me/privacidad/suprimir"), token,
+                "{\"confirmo\":true,\"passwordActual\":\"NoEsLaMia1!\"}"), 403, "PASSWORD_ACTUAL_INCORRECTA");
+
+        assertThat(jdbc.queryForObject("select anonimizado from clientes where id = ?", Boolean.class,
+                TOMAS_CLIENTE)).isFalse();
+        // 403 y no 401: el token sigue vigente (el frontend no debe cerrar la sesión).
+        ejecutar(get("/api/v1/clientes/me/turnos"), token).andExpect(status().isOk());
+    }
+
+    @Test
+    void cambioDeEmailSinPasswordActualResponde400() throws Exception {
+        esProblemDetail(ejecutarJson(patch("/api/v1/clientes/me/privacidad/rectificar"), tokenClienteJuan(),
+                "{\"email\":\"juan.nuevo@correo.test\"}"), 400, "PASSWORD_ACTUAL_REQUERIDA");
+        assertThat(jdbc.queryForObject("select email from clientes where id = ?", String.class, JUAN_CLIENTE))
+                .isEqualTo(EMAIL_JUAN);
+    }
+
+    @Test
+    void cambioDeEmailAjenoConPasswordIncorrectaResponde403SinRevelarQueElEmailExiste() throws Exception {
+        esProblemDetail(ejecutarJson(patch("/api/v1/clientes/me/privacidad/rectificar"), tokenClienteJuan(),
+                "{\"email\":\"" + EMAIL_FLOR + "\",\"passwordActual\":\"NoEsLaMia1!\"}"), 403,
+                "PASSWORD_ACTUAL_INCORRECTA");
+    }
+
+    @Test
+    void cambioDeEmailAjenoConPasswordCorrectaResponde409() throws Exception {
+        esProblemDetail(ejecutarJson(patch("/api/v1/clientes/me/privacidad/rectificar"), tokenClienteJuan(),
+                "{\"email\":\"" + EMAIL_FLOR + "\"," + PASSWORD_JSON + "}"), 409, "EMAIL_YA_REGISTRADO");
+    }
+
+    @Test
+    void cambioDeEmailConPasswordCorrectaResponde200ConTokenNuevo() throws Exception {
+        String tokenViejo = tokenClienteJuan();
+
+        ejecutarJson(patch("/api/v1/clientes/me/privacidad/rectificar"), tokenViejo,
+                "{\"email\":\"Juan.Nuevo@Correo.test\"," + PASSWORD_JSON + "}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.emailModificado").value(true))
+                .andExpect(jsonPath("$.datos.email").value("juan.nuevo@correo.test"))
+                .andExpect(jsonPath("$.nuevaSesion.token").isNotEmpty())
+                .andExpect(content().string(not(containsString(PASSWORD_CLIENTE))));
+
+        esProblemDetail(ejecutar(get("/api/v1/clientes/me/turnos"), tokenViejo), 401, "TOKEN_INVALIDO");
     }
 
     @Test

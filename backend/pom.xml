@@ -24,6 +24,8 @@
         <jacoco.version>0.8.13</jacoco.version>
         <!-- Cobertura mínima objetivo en la capa service (CLAUDE.md §2) -->
         <jacoco.service.minimo>0.80</jacoco.service.minimo>
+        <!-- Perfil de Spring que activa `mvn spring-boot:run` (ver spring-boot-maven-plugin) -->
+        <milo.run.profile>dev</milo.run.profile>
     </properties>
 
     <dependencies>
@@ -147,6 +149,13 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <configuration>
+                    <!-- `mvn spring-boot:run` (CLAUDE.md §6) levanta el perfil dev con el seed demo.
+                         application.yml no tiene perfil por defecto (fail-closed): el jar sin perfil
+                         no carga el seed. Otro perfil: mvn spring-boot:run -Dmilo.run.profile=prod
+                         (una configuración explícita en el POM no se puede pisar con -Dspring-boot.run.profiles). -->
+                    <profiles>
+                        <profile>${milo.run.profile}</profile>
+                    </profiles>
                     <excludes>
                         <exclude>
                             <groupId>org.projectlombok</groupId>

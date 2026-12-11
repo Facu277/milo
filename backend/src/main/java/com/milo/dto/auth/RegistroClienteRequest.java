@@ -46,8 +46,11 @@ public record RegistroClienteRequest(
         email = EmailNormalizer.normalizar(email);
     }
 
+    /** Sin datos personales ni secretos (Ley 25.326): puede terminar en logs o mensajes de error. */
     @Override
     public String toString() {
-        return "RegistroClienteRequest[email=" + email + ", password=***, aceptoLey25326=" + aceptoLey25326 + "]";
+        return "RegistroClienteRequest[nombreCompleto=" + (nombreCompleto != null ? "***" : null)
+                + ", email=" + (email != null ? "***" : null) + ", telefono=" + (telefono != null ? "***" : null)
+                + ", dni=" + (dni != null ? "***" : null) + ", password=***, aceptoLey25326=" + aceptoLey25326 + "]";
     }
 }

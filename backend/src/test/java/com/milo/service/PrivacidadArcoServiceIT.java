@@ -102,7 +102,7 @@ class PrivacidadArcoServiceIT extends IntegracionTestBase {
 
     @Test
     void anonimizaAlTitularConLosValoresExactosDelDoc04() {
-        privacidadArcoService.suprimir(new SupresionDatosRequest(true));
+        privacidadArcoService.suprimir(new SupresionDatosRequest(true, PASSWORD_CLIENTE));
 
         Map<String, Object> fila = jdbc.queryForMap("select * from clientes where id = ?", TOMAS_CLIENTE);
         assertThat(fila.get("nombre_completo")).isEqualTo("Usuario Anonimizado");
@@ -120,7 +120,7 @@ class PrivacidadArcoServiceIT extends IntegracionTestBase {
 
     @Test
     void noQuedaNingunDatoPersonalEnNingunaTablaDerivada() {
-        privacidadArcoService.suprimir(new SupresionDatosRequest(true));
+        privacidadArcoService.suprimir(new SupresionDatosRequest(true, PASSWORD_CLIENTE));
 
         for (String dato : DATOS_PERSONALES_TOMAS) {
             assertThat(apariciones(dato)).as("apariciones de '%s' tras la supresión", dato).isZero();
@@ -146,7 +146,7 @@ class PrivacidadArcoServiceIT extends IntegracionTestBase {
 
     @Test
     void conservaLosTurnosContablesYCancelaElCheckoutPendiente() {
-        SupresionDatosResponse respuesta = privacidadArcoService.suprimir(new SupresionDatosRequest(true));
+        SupresionDatosResponse respuesta = privacidadArcoService.suprimir(new SupresionDatosRequest(true, PASSWORD_CLIENTE));
 
         assertThat(respuesta.turnosConservados()).isEqualTo(4);
         assertThat(respuesta.checkoutsCancelados()).isEqualTo(1);
@@ -172,11 +172,11 @@ class PrivacidadArcoServiceIT extends IntegracionTestBase {
 
     @Test
     void laSupresionEsIrreversibleElTitularYaNoPuedeIngresarNiRepetirla() {
-        privacidadArcoService.suprimir(new SupresionDatosRequest(true));
+        privacidadArcoService.suprimir(new SupresionDatosRequest(true, PASSWORD_CLIENTE));
 
         assertThatThrownBy(() -> authService.login(new LoginRequest(EMAIL_TOMAS, PASSWORD_CLIENTE)))
                 .isInstanceOf(CredencialesInvalidasException.class);
-        assertThatThrownBy(() -> privacidadArcoService.suprimir(new SupresionDatosRequest(true)))
+        assertThatThrownBy(() -> privacidadArcoService.suprimir(new SupresionDatosRequest(true, PASSWORD_CLIENTE)))
                 .isInstanceOf(RecursoNoEncontradoException.class);
         // El email liberado puede reutilizarse en una cuenta nueva (el anónimo ocupa otro valor).
         assertThat(authService.emailRegistrado(EMAIL_TOMAS)).isFalse();
@@ -187,7 +187,7 @@ class PrivacidadArcoServiceIT extends IntegracionTestBase {
         autenticarComo(cliente(JUAN_CLIENTE, EMAIL_JUAN));
         Map<String, Object> antes = jdbc.queryForMap("select * from clientes where id = ?", JUAN_CLIENTE);
 
-        assertThatThrownBy(() -> privacidadArcoService.suprimir(new SupresionDatosRequest(true)))
+        assertThatThrownBy(() -> privacidadArcoService.suprimir(new SupresionDatosRequest(true, PASSWORD_CLIENTE)))
                 .isInstanceOf(ConflictoException.class)
                 .hasMessageContaining("TRN-101").hasMessageContaining("TRN-104");
 
@@ -234,7 +234,7 @@ class PrivacidadArcoServiceIT extends IntegracionTestBase {
     void laSupresionBorraLasNotasDelTitularEnTodosSusVinculosSinTocarLasDeOtrosClientes() {
         jdbc.update("update cliente_negocio set notas_internas = 'Nota sobre Juan' where cliente_id = ?", JUAN_CLIENTE);
 
-        privacidadArcoService.suprimir(new SupresionDatosRequest(true));
+        privacidadArcoService.suprimir(new SupresionDatosRequest(true, PASSWORD_CLIENTE));
 
         assertThat(jdbc.queryForList("select notas_internas from cliente_negocio where cliente_id = ?", String.class,
                 TOMAS_CLIENTE)).hasSize(2).containsOnlyNulls();
@@ -265,7 +265,7 @@ class PrivacidadArcoServiceIT extends IntegracionTestBase {
                 .estado("CONFIRMADO").metodoPago("TRANSFERENCIA").comprobante("simulado://comprobantes/gutierrez.pdf")
                 .cancelado("ADMIN", "El local cierra. Le avisamos a GUTIÉRREZ por teléfono.").insertar();
 
-        privacidadArcoService.suprimir(new SupresionDatosRequest(true));
+        privacidadArcoService.suprimir(new SupresionDatosRequest(true, PASSWORD_CLIENTE));
         entityManager.flush(); // lo que haría el commit: ninguna entidad sucia debe pisar los bulk updates
 
         assertThat(motivo(motivoDelCliente)).isEqualTo(PrivacidadArcoService.MOTIVO_SUPRIMIDO);

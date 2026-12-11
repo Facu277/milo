@@ -12,6 +12,10 @@ import jakarta.validation.constraints.Size;
  * opcionales ({@code null} = no se modifica), pero debe venir al menos uno; los informados no
  * pueden estar en blanco. El email se normaliza (trim + minúsculas) antes de validarse.
  *
+ * <p><b>Reautenticación:</b> si el email cambia, {@code passwordActual} es obligatoria y se
+ * verifica contra el hash BCrypt de la cuenta (el email es la credencial de login: con un JWT
+ * robado no alcanza para apropiarse de la cuenta). No cuenta como dato a rectificar.
+ *
  * <p>{@code dni} usa la misma regla que el registro ({@link Patrones#DNI_OPCIONAL}: 7 u 8
  * dígitos sin puntos). Como el DNI es opcional (minimización, docs/04 §1.2), la cadena vacía
  * {@code ""} significa "quitar el DNI informado" y deja la columna en {@code null}.
@@ -31,7 +35,10 @@ public record RectificacionDatosRequest(
         String email,
 
         @Pattern(regexp = Patrones.DNI_OPCIONAL, message = Patrones.MSG_DNI)
-        String dni) {
+        String dni,
+
+        @Size(max = 72, message = "La contraseña no puede superar los 72 caracteres.")
+        String passwordActual) {
 
     public RectificacionDatosRequest {
         email = EmailNormalizer.normalizar(email);
@@ -46,6 +53,7 @@ public record RectificacionDatosRequest(
     public String toString() {
         return "RectificacionDatosRequest[nombreCompleto=" + (nombreCompleto != null ? "***" : null)
                 + ", telefono=" + (telefono != null ? "***" : null) + ", email=" + (email != null ? "***" : null)
-                + ", dni=" + (dni != null ? "***" : null) + "]";
+                + ", dni=" + (dni != null ? "***" : null) + ", passwordActual=" + (passwordActual != null ? "***" : null)
+                + "]";
     }
 }

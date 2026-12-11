@@ -8,11 +8,12 @@ spring:
     import:
       - optional:file:.env[.properties]
       - optional:file:../.env[.properties]
-  # Sin perfil explícito se usa dev (comodidad para el desarrollo local: carga el seed demo).
-  # PRODUCCIÓN debe arrancar SIEMPRE con un perfil explícito sin seed, p. ej.
-  # SPRING_PROFILES_ACTIVE=prod (ver application-prod.yml). Nunca dev ni test en prod.
-  profiles:
-    default: dev
+  # Perfiles: NO hay perfil por defecto (fail-closed). Sin perfil explícito la app arranca solo con
+  # el esquema (db/migration), sin seed demo. Para desarrollo local `mvn spring-boot:run` activa
+  # `dev` desde el pom (spring-boot-maven-plugin); con el jar: SPRING_PROFILES_ACTIVE=dev.
+  # PRODUCCIÓN: SPRING_PROFILES_ACTIVE=prod (ver application-prod.yml). Nunca dev ni test en prod.
+  # GuardiaArranque aborta el arranque si db/seed-dev queda en las locations sin perfil dev/test, o
+  # si JWT_SECRET / DB_PASSWORD son los valores de ejemplo de .env.example.
 
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5434/milo}
@@ -53,6 +54,10 @@ spring:
 
 server:
   port: ${SERVER_PORT:8080}
+  # IP real del cliente (límites de intentos por IP): sin proxy inverso NO configurar nada (default),
+  # porque cualquiera podría falsificar su IP con X-Forwarded-For. Detrás de un proxy/load balancer
+  # que SOBRESCRIBA X-Forwarded-For definir SERVER_FORWARD_HEADERS_STRATEGY=native (Tomcat
+  # RemoteIpValve) o =framework (ForwardedHeaderFilter de Spring).
   error:
     include-stacktrace: never
     include-message: never
@@ -69,10 +74,17 @@ milo:
     # Checkouts abiertos (PENDIENTE_PAGO con bloqueo vigente) simultáneos por cliente
     max-pendientes-por-cliente: 3
   seguridad:
-    # Login y registros públicos: intentos por IP y endpoint en cada ventana
+    # Ventanas fijas en memoria (una instancia). Responden 429 DEMASIADOS_INTENTOS + Retry-After.
     limite-intentos:
+      # Login y registros públicos: requests por IP (IPv6 agrupada por /64) y endpoint
       maximo: ${MILO_LIMITE_INTENTOS_MAXIMO:10}
       ventana-segundos: 60
+      # Logins fallidos por email (fuerza bruta distribuida contra una cuenta)
+      maximo-fallidos-por-email: 5
+      # Por usuario autenticado (sub): rectificación y supresión ARCO, alta de empleado
+      maximo-por-usuario: 10
+      # Tope de claves en memoria por limitador (se descarta la más antigua)
+      max-claves: 10000
   # LiberacionBloqueosScheduler (60 s) y Recordatorio48HsScheduler (cada hora).
   scheduling:
     enabled: ${MILO_SCHEDULING_ENABLED:true}

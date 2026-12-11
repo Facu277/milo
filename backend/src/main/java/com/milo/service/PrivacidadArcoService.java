@@ -21,6 +21,7 @@ import com.milo.dto.privacidad.SupresionDatosResponse;
 import com.milo.dto.turno.TurnoResponse;
 import com.milo.exception.ConflictoException;
 import com.milo.exception.EmailYaRegistradoException;
+import com.milo.exception.PasswordActualIncorrectaException;
 import com.milo.exception.RecursoNoEncontradoException;
 import com.milo.exception.SolicitudInvalidaException;
 import com.milo.repository.ClienteNegocioRepository;
@@ -80,9 +81,16 @@ import org.springframework.transaction.annotation.Transactional;
  * el mismo {@code catch} y debe traducirse a {@link ConflictoException}.
  * <p>Valores idénticos a los actuales: 200 con {@code camposModificados} vacío, sin escribir
  * en la BD ni emitir token.
+ * <p><b>Reautenticación (cambio de email):</b> el email es la credencial de login, así que su
+ * cambio exige {@code passwordActual} (400 {@value #CODIGO_PASSWORD_ACTUAL_REQUERIDA} si falta,
+ * 403 {@link PasswordActualIncorrectaException} si no coincide). Se verifica ANTES de consultar si
+ * el email nuevo está ocupado: el 409 de "email ya registrado" solo lo ve quien conoce la
+ * contraseña de la cuenta (y además está limitado por usuario en {@code SecurityConfig}).
+ * Nombre, teléfono y DNI no la piden.
  *
  * <h2>Supresión — {@link #suprimir(SupresionDatosRequest)}</h2>
- * Exige {@code confirmo = true}. Anonimización irreversible exacta de docs/04 y, además:
+ * Exige {@code confirmo = true} y {@code passwordActual} correcta (403
+ * {@link PasswordActualIncorrectaException}; se verifica antes de evaluar los turnos). Anonimización irreversible exacta de docs/04 y, además:
  * <ul>
  *   <li>Contraseña: se reemplaza por el hash BCrypt de un secreto aleatorio de 256 bits que se
  *       descarta (nadie conoce la preimagen). El login además excluye anonimizados.</li>
@@ -135,6 +143,7 @@ public class PrivacidadArcoService {
 
     public static final String CODIGO_CONFIRMACION_SUPRESION = "CONFIRMACION_SUPRESION_REQUERIDA";
     public static final String CODIGO_SUPRESION_CON_TURNOS_ACTIVOS = "SUPRESION_CON_TURNOS_ACTIVOS";
+    public static final String CODIGO_PASSWORD_ACTUAL_REQUERIDA = "PASSWORD_ACTUAL_REQUERIDA";
 
     /** Valores exactos de docs/04 §1.5. */
     public static final String NOMBRE_ANONIMIZADO = CarteraClienteService.NOMBRE_ANONIMIZADO;
@@ -219,9 +228,11 @@ public class PrivacidadArcoService {
 
     /**
      * @throws RecursoNoEncontradoException (404) cuenta inexistente o ya anonimizada
-     * @throws SolicitudInvalidaException   (400) ningún dato informado o DNI con formato inválido
-     *                                      ({@value #CODIGO_DNI_INVALIDO})
-     * @throws EmailYaRegistradoException   (409) el email nuevo pertenece a otra cuenta
+     * @throws SolicitudInvalidaException        (400) ningún dato informado, DNI con formato inválido
+     *                                           ({@value #CODIGO_DNI_INVALIDO}) o cambio de email sin
+     *                                           {@code passwordActual} ({@value #CODIGO_PASSWORD_ACTUAL_REQUERIDA})
+     * @throws PasswordActualIncorrectaException (403) cambio de email con {@code passwordActual} incorrecta
+     * @throws EmailYaRegistradoException        (409) el email nuevo pertenece a otra cuenta
      */
     @Transactional
     public RectificacionDatosResponse rectificar(RectificacionDatosRequest request) {
@@ -258,6 +269,7 @@ public class PrivacidadArcoService {
         String emailNuevo = EmailNormalizer.normalizar(Textos.limpiar(request.email()));
         boolean emailModificado = emailNuevo != null && !emailNuevo.equals(emailAnterior);
         if (emailModificado) {
+            verificarPasswordActual(cliente, request.passwordActual());
             if (authService.emailRegistrado(emailNuevo)) {
                 throw new EmailYaRegistradoException();
             }
@@ -296,8 +308,9 @@ public class PrivacidadArcoService {
     /**
      * Anonimización irreversible del cliente autenticado.
      *
-     * @throws SolicitudInvalidaException   (400) sin {@code confirmo = true}
-     * @throws RecursoNoEncontradoException (404) cuenta inexistente o ya anonimizada
+     * @throws SolicitudInvalidaException        (400) sin {@code confirmo = true} o sin {@code passwordActual}
+     * @throws RecursoNoEncontradoException      (404) cuenta inexistente o ya anonimizada
+     * @throws PasswordActualIncorrectaException (403) {@code passwordActual} incorrecta
      * @throws ConflictoException           (409) {@value #CODIGO_SUPRESION_CON_TURNOS_ACTIVOS}:
      *                                      turnos en curso o confirmados que aún no terminaron
      */
@@ -308,6 +321,7 @@ public class PrivacidadArcoService {
                     "Debés confirmar expresamente la supresión irreversible de tus datos (confirmo = true).");
         }
         Cliente cliente = bloquearClienteVigente();
+        verificarPasswordActual(cliente, request.passwordActual());
         OffsetDateTime ahora = OffsetDateTime.now(clock);
 
         // 1. Turnos no terminales: se decide todo antes de modificar nada.
@@ -457,6 +471,24 @@ public class PrivacidadArcoService {
         turno.setCanceladoPor(vigente ? CanceladoPor.CLIENTE : CanceladoPor.SISTEMA_EXPIRACION);
         turno.setMotivoCancelacion(vigente ? CancelacionService.MOTIVO_CLIENTE_SIN_PAGO : TurnoService.MOTIVO_EXPIRACION);
         turno.setReembolsado(false);
+    }
+
+    /**
+     * Reautenticación con BCrypt contra el hash de la cuenta. La contraseña nunca se loguea ni se
+     * incluye en mensajes.
+     *
+     * @throws SolicitudInvalidaException        (400) {@value #CODIGO_PASSWORD_ACTUAL_REQUERIDA}
+     * @throws PasswordActualIncorrectaException (403) no coincide
+     */
+    private void verificarPasswordActual(Cliente cliente, String passwordActual) {
+        if (passwordActual == null || passwordActual.isBlank()) {
+            throw new SolicitudInvalidaException(CODIGO_PASSWORD_ACTUAL_REQUERIDA,
+                    "Ingresá tu contraseña actual para confirmar esta operación.");
+        }
+        if (cliente.getPasswordHash() == null || !passwordEncoder.matches(passwordActual, cliente.getPasswordHash())) {
+            log.info("ARCO: contraseña actual incorrecta cliente={}", cliente.getId());
+            throw new PasswordActualIncorrectaException();
+        }
     }
 
     private Cliente bloquearClienteVigente() {

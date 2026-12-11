@@ -14,6 +14,7 @@ import static org.mockito.Mockito.when;
 
 import com.milo.config.JwtProperties;
 import com.milo.config.security.JwtService;
+import com.milo.config.security.LimitesDeIntentos;
 import com.milo.config.security.UsuarioAutenticado;
 import com.milo.domain.entity.Cliente;
 import com.milo.domain.entity.Negocio;
@@ -28,6 +29,7 @@ import com.milo.dto.auth.UsuarioResponse;
 import com.milo.exception.ConsentimientoRequeridoException;
 import com.milo.exception.CredencialesInvalidasException;
 import com.milo.exception.CuentaInactivaException;
+import com.milo.exception.DemasiadosIntentosException;
 import com.milo.exception.EmailYaRegistradoException;
 import com.milo.exception.NegocioDeshabilitadoException;
 import com.milo.exception.RecursoNoEncontradoException;
@@ -78,13 +80,15 @@ class AuthServiceTest {
     private PasswordEncoder passwordEncoder;
     @Mock
     private JwtService jwtService;
+    @Mock
+    private LimitesDeIntentos limitesDeIntentos;
 
     private AuthService authService;
 
     @BeforeEach
     void setUp() {
         authService = new AuthService(ownerRepository, usuarioNegocioRepository, clienteRepository,
-                passwordEncoder, jwtService, CLOCK);
+                passwordEncoder, jwtService, limitesDeIntentos, CLOCK);
     }
 
     // ------------------------------------------------------------------
@@ -375,6 +379,70 @@ class AuthServiceTest {
                     .isInstanceOf(CredencialesInvalidasException.class);
             verify(jwtService, never()).generarToken(any());
         }
+
+        // ---- límite de logins fallidos por email (N4) ----
+
+        @Test
+        void unLoginFallidoSeCuentaPorElEmailNormalizado() {
+            when(ownerRepository.findByEmailNormalizado("owner@milo.com")).thenReturn(Optional.of(owner()));
+            when(passwordEncoder.matches("incorrecta", HASH)).thenReturn(false);
+
+            assertThatThrownBy(() -> authService.login(new LoginRequest(" Owner@Milo.com ", "incorrecta")))
+                    .isInstanceOf(CredencialesInvalidasException.class);
+
+            verify(limitesDeIntentos).verificarLoginPorEmail("owner@milo.com");
+            verify(limitesDeIntentos).registrarLoginFallido("owner@milo.com");
+            verify(limitesDeIntentos, never()).registrarLoginExitoso(any());
+        }
+
+        @Test
+        void unLoginConEmailInexistenteTambienSeCuentaParaNoRevelarQueNoExiste() {
+            when(passwordEncoder.encode(anyString())).thenReturn("$2a$10$hashFicticio");
+
+            assertThatThrownBy(() -> authService.login(new LoginRequest("nadie@milo.com", PASSWORD)))
+                    .isInstanceOf(CredencialesInvalidasException.class);
+
+            verify(limitesDeIntentos).registrarLoginFallido("nadie@milo.com");
+        }
+
+        @Test
+        void unLoginExitosoReiniciaElContadorDelEmail() {
+            when(ownerRepository.findByEmailNormalizado("owner@milo.com")).thenReturn(Optional.of(owner()));
+            when(passwordEncoder.matches(PASSWORD, HASH)).thenReturn(true);
+            stubEmisionToken();
+
+            authService.login(new LoginRequest("owner@milo.com", PASSWORD));
+
+            verify(limitesDeIntentos).registrarLoginExitoso("owner@milo.com");
+            verify(limitesDeIntentos, never()).registrarLoginFallido(any());
+        }
+
+        @Test
+        void conElEmailBloqueadoResponde429SinConsultarCuentasNiContrasena() {
+            org.mockito.Mockito.doThrow(new DemasiadosIntentosException(42))
+                    .when(limitesDeIntentos).verificarLoginPorEmail("owner@milo.com");
+
+            assertThatThrownBy(() -> authService.login(new LoginRequest("owner@milo.com", PASSWORD)))
+                    .isInstanceOf(DemasiadosIntentosException.class)
+                    .satisfies(e -> assertThat(((DemasiadosIntentosException) e).getReintentarEnSegundos())
+                            .isEqualTo(42));
+
+            verifyNoInteractions(ownerRepository, usuarioNegocioRepository, clienteRepository, passwordEncoder,
+                    jwtService);
+            verify(limitesDeIntentos, never()).registrarLoginFallido(any());
+        }
+
+        @Test
+        void negocioDeshabilitadoConContrasenaCorrectaNoCuentaComoFallo() {
+            UsuarioNegocio u = usuarioNegocio(RolSistema.ADMIN, negocio(EstadoNegocio.DESHABILITADO), true);
+            when(usuarioNegocioRepository.findByEmailNormalizado("laura@estetica.com")).thenReturn(Optional.of(u));
+            when(passwordEncoder.matches(PASSWORD, HASH)).thenReturn(true);
+
+            assertThatThrownBy(() -> authService.login(new LoginRequest("laura@estetica.com", PASSWORD)))
+                    .isInstanceOf(NegocioDeshabilitadoException.class);
+
+            verify(limitesDeIntentos, never()).registrarLoginFallido(any());
+        }
     }
 
     // ==================================================================
@@ -515,7 +583,7 @@ class AuthServiceTest {
         void debeGuardarHashBcryptRealQueVerificaLaContrasenaYNoEsTextoPlano() {
             PasswordEncoder bcrypt = new BCryptPasswordEncoder(4);
             AuthService conBcrypt = new AuthService(ownerRepository, usuarioNegocioRepository, clienteRepository,
-                    bcrypt, jwtService, CLOCK);
+                    bcrypt, jwtService, limitesDeIntentos, CLOCK);
             when(clienteRepository.saveAndFlush(any(Cliente.class))).thenAnswer(inv -> {
                 Cliente c = inv.getArgument(0);
                 c.setId(UUID.randomUUID());
@@ -754,7 +822,7 @@ class AuthServiceTest {
             JwtService jwtReal = new JwtService(
                     new JwtProperties("clave-de-prueba-de-al-menos-32-bytes-para-hs256", 120, "milo"), CLOCK);
             AuthService service = new AuthService(ownerRepository, usuarioNegocioRepository, clienteRepository,
-                    passwordEncoder, jwtReal, CLOCK);
+                    passwordEncoder, jwtReal, limitesDeIntentos, CLOCK);
             Cliente c = cliente();
             String tokenViejo = service.emitirTokenCliente(c).token();
             c.setEmail("juan.nuevo@mail.com");
@@ -774,7 +842,7 @@ class AuthServiceTest {
             JwtService jwtReal = new JwtService(
                     new JwtProperties("clave-de-prueba-de-al-menos-32-bytes-para-hs256", 120, "milo"), CLOCK);
             AuthService service = new AuthService(ownerRepository, usuarioNegocioRepository, clienteRepository,
-                    passwordEncoder, jwtReal, CLOCK);
+                    passwordEncoder, jwtReal, limitesDeIntentos, CLOCK);
             Negocio n = negocio(EstadoNegocio.HABILITADO);
             UsuarioNegocio u = usuarioNegocio(RolSistema.ADMIN, n, true);
             when(usuarioNegocioRepository.findByEmailNormalizado("laura@estetica.com")).thenReturn(Optional.of(u));

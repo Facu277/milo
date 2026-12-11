@@ -121,7 +121,12 @@ public class TurnoService {
     @Transactional
     public TurnoResponse iniciarReserva(ReservaRequest request) {
         UsuarioAutenticado usuario = authContext.usuarioActual();
-        Cliente cliente = clienteRepository.findByIdAndAnonimizadoFalse(usuario.id())
+        // FOR UPDATE del cliente ANTES de contar sus checkouts abiertos: serializa los
+        // iniciarReserva concurrentes del mismo cliente; sin el lock, N requests simultáneas
+        // verían todas el mismo conteo y superarían el máximo. Mismo orden de locks que la
+        // supresión ARCO (cliente primero, después turnos): sin riesgo de deadlock entre ambas.
+        Cliente cliente = clienteRepository.bloquearPorId(usuario.id())
+                .filter(c -> !c.isAnonimizado())
                 .orElseThrow(() -> new RecursoNoEncontradoException("Cliente no encontrado."));
         verificarLimitePendientes(cliente);
         Negocio negocio = buscarNegocioQueAceptaReservas(request.negocioId());

@@ -19,8 +19,9 @@ public record LoginRequest(
         email = EmailNormalizer.normalizar(email);
     }
 
+    /** Sin datos personales ni secretos (Ley 25.326): puede terminar en logs o mensajes de error. */
     @Override
     public String toString() {
-        return "LoginRequest[email=" + email + ", password=***]";
+        return "LoginRequest[email=" + (email != null ? "***" : null) + ", password=***]";
     }
 }

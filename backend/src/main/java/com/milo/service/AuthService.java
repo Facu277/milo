@@ -1,6 +1,7 @@
 package com.milo.service;
 
 import com.milo.config.security.JwtService;
+import com.milo.config.security.LimitesDeIntentos;
 import com.milo.config.security.UsuarioAutenticado;
 import com.milo.domain.entity.Cliente;
 import com.milo.domain.entity.Negocio;
@@ -16,6 +17,7 @@ import com.milo.dto.auth.UsuarioResponse;
 import com.milo.exception.ConsentimientoRequeridoException;
 import com.milo.exception.CredencialesInvalidasException;
 import com.milo.exception.CuentaInactivaException;
+import com.milo.exception.DemasiadosIntentosException;
 import com.milo.exception.EmailYaRegistradoException;
 import com.milo.exception.NegocioDeshabilitadoException;
 import com.milo.exception.RecursoNoEncontradoException;
@@ -50,6 +52,7 @@ public class AuthService {
     private final ClienteRepository clienteRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final LimitesDeIntentos limitesDeIntentos;
     private final Clock clock;
 
     /**
@@ -63,12 +66,14 @@ public class AuthService {
             ClienteRepository clienteRepository,
             PasswordEncoder passwordEncoder,
             JwtService jwtService,
+            LimitesDeIntentos limitesDeIntentos,
             Clock clock) {
         this.ownerRepository = ownerRepository;
         this.usuarioNegocioRepository = usuarioNegocioRepository;
         this.clienteRepository = clienteRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.limitesDeIntentos = limitesDeIntentos;
         this.clock = clock;
     }
 
@@ -77,6 +82,12 @@ public class AuthService {
     // ------------------------------------------------------------------
 
     /**
+     * Además del límite por IP (filtro), cuenta los logins fallidos por email: con
+     * {@code maximo-fallidos-por-email} fallos en la ventana, ese email responde 429 sin evaluar
+     * la contraseña (vale también para emails inexistentes: no revela si la cuenta existe). Un
+     * login exitoso reinicia el contador.
+     *
+     * @throws DemasiadosIntentosException    (429) demasiados logins fallidos para ese email
      * @throws CredencialesInvalidasException (401) email inexistente o contraseña incorrecta (mensaje genérico)
      * @throws NegocioDeshabilitadoException  (403) ADMIN/EMPLEADO de un negocio DESHABILITADO
      * @throws CuentaInactivaException        (403) ADMIN/EMPLEADO dado de baja
@@ -84,8 +95,18 @@ public class AuthService {
     @Transactional(readOnly = true)
     public AuthResponse login(LoginRequest request) {
         String email = normalizarEmail(request.email());
-        String password = request.password();
+        limitesDeIntentos.verificarLoginPorEmail(email);
+        try {
+            AuthResponse respuesta = autenticar(email, request.password());
+            limitesDeIntentos.registrarLoginExitoso(email);
+            return respuesta;
+        } catch (CredencialesInvalidasException ex) {
+            limitesDeIntentos.registrarLoginFallido(email);
+            throw ex;
+        }
+    }
 
+    private AuthResponse autenticar(String email, String password) {
         Optional<Owner> owner = ownerRepository.findByEmailNormalizado(email);
         if (owner.isPresent()) {
             Owner o = owner.get();
