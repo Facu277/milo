@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { estimarDesfaseMs, recordarDesfase } from '../lib/reglas';
 import { api } from './client';
 import type {
+  DatosTransferencia,
   ExportacionDatos,
   PagoResponse,
   RectificacionRequest,
@@ -20,6 +21,7 @@ export const clavesCliente = {
   turnos: ['cliente', 'turnos'] as const,
   turno: (id: string) => ['cliente', 'turnos', id] as const,
   exportacion: ['cliente', 'privacidad', 'exportar'] as const,
+  datosTransferencia: (turnoId: string) => ['cliente', 'pagos', 'transferencia', turnoId] as const,
 };
 
 export function useMisTurnos() {
@@ -41,7 +43,11 @@ export function useMiTurno(turnoId: string | undefined, opciones?: { refetchInte
 function useInvalidarTurnos() {
   const qc = useQueryClient();
   return (turno?: Turno) => {
-    if (turno) qc.setQueryData(clavesCliente.turno(turno.id), turno);
+    if (turno) {
+      qc.setQueryData(clavesCliente.turno(turno.id), turno);
+      // Pagado o no, el checkout terminó: los datos bancarios ya no hacen falta en memoria.
+      if (turno.estado !== 'PENDIENTE_PAGO') qc.removeQueries({ queryKey: clavesCliente.datosTransferencia(turno.id) });
+    }
     void qc.invalidateQueries({ queryKey: clavesCliente.turnos });
     void qc.invalidateQueries({ queryKey: ['publico', 'disponibilidad'] });
     void qc.invalidateQueries({ queryKey: ['notificaciones'] });
@@ -99,6 +105,29 @@ export function usePagoMercadoPago() {
     mutationFn: async (vars: { turnoId: string; resultado: ResultadoPagoSimulado }) =>
       (await api.post<PagoResponse>('/pagos/mercadopago/simular', vars)).data,
     onSuccess: (r) => invalidar(r.turno),
+  });
+}
+
+/** Tiempo que los datos bancarios quedan en caché sin nadie que los use (dato personal). */
+const GC_DATOS_TRANSFERENCIA_MS = 30_000;
+
+/**
+ * CBU, alias, monto y referencia para pagar por transferencia (solo el CLIENTE titular de un
+ * turno PENDIENTE_PAGO con bloqueo vigente). El CBU puede ser un dato personal (Ley 25.326):
+ * vive solo en la caché de React Query con un gcTime corto, nunca en storage ni en logs.
+ *
+ * Errores relevantes ({@code codigo}): 409 TRANSFERENCIA_NO_DISPONIBLE (el negocio no informó
+ * CBU ni alias: solo Mercado Pago), 422 BLOQUEO_EXPIRADO / TURNO_NO_PENDIENTE_PAGO /
+ * NEGOCIO_NO_DISPONIBLE y 404 si el turno no es del cliente.
+ */
+export function useDatosTransferencia(turnoId: string | undefined, habilitado: boolean) {
+  return useQuery({
+    queryKey: clavesCliente.datosTransferencia(turnoId ?? ''),
+    queryFn: async () =>
+      (await api.get<DatosTransferencia>(`/pagos/transferencia/datos/${encodeURIComponent(turnoId ?? '')}`)).data,
+    enabled: habilitado && Boolean(turnoId),
+    gcTime: GC_DATOS_TRANSFERENCIA_MS,
+    retry: false,
   });
 }
 

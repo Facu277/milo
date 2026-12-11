@@ -198,6 +198,24 @@ export interface PagoResponse {
   turno: Turno;
 }
 
+/**
+ * Datos bancarios para pagar por transferencia un turno PENDIENTE_PAGO con bloqueo vigente
+ * ({@code GET /pagos/transferencia/datos/{turnoId}}, solo el CLIENTE titular). El CBU de un
+ * titular persona física es un dato personal (Ley 25.326): vive solo en la caché de React
+ * Query, nunca se loguea ni se guarda en localStorage/sessionStorage.
+ */
+export interface DatosTransferencia {
+  turnoId: Uuid;
+  codigoReserva: string;
+  negocioNombre: string;
+  /** CBU de 22 dígitos, o null si el negocio solo informó alias. */
+  cbu: string | null;
+  /** Alias de transferencia, o null si el negocio solo informó CBU. */
+  cbuAlias: string | null;
+  montoArs: Monto;
+  bloqueoExpiraEn: InstanteIso;
+}
+
 // ---------------------------------------------------------------- notificaciones
 
 export type TipoAccion =

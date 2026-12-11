@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { capitalizar, formatARS, formatFechaCorta, formatFechaLarga, formatHora, hoyArgentina, sumarDias } from './format';
+import { capitalizar, formatARS, formatFechaCorta, formatFechaLarga, formatHora, hoyArgentina, montoParaTransferir, sumarDias } from './format';
 
 /** Intl separa "$" del número con un espacio no separable (U+00A0); se normaliza para comparar. */
 const normalizar = (s: string) => s.replace(/\u00a0/g, ' ');
@@ -23,6 +23,18 @@ describe('formatARS', () => {
     expect(formatARS(null)).toBe('—');
     expect(formatARS(undefined)).toBe('—');
     expect(formatARS('abc')).toBe('—');
+  });
+});
+
+describe('montoParaTransferir', () => {
+  it('deja el importe listo para pegar en una app bancaria (sin "$" ni miles, coma decimal)', () => {
+    expect(montoParaTransferir(15000)).toBe('15000,00');
+    expect(montoParaTransferir('16500.5')).toBe('16500,50');
+  });
+
+  it('devuelve cadena vacía para valores ausentes o inválidos', () => {
+    expect(montoParaTransferir(null)).toBe('');
+    expect(montoParaTransferir('abc')).toBe('');
   });
 });
 

@@ -15,6 +15,16 @@ export function formatARS(monto: Monto | null | undefined): string {
   return Number.isFinite(n) ? formatoArs.format(n) : '—';
 }
 
+/**
+ * Monto para pegar en el campo "importe" de una app bancaria: sin "$" ni separador de miles y
+ * con coma decimal ({@code 15000 → "15000,00"}). Cadena vacía si el valor no es válido.
+ */
+export function montoParaTransferir(monto: Monto | null | undefined): string {
+  if (monto === null || monto === undefined || monto === '') return '';
+  const n = typeof monto === 'number' ? monto : Number(monto);
+  return Number.isFinite(n) ? n.toFixed(2).replace('.', ',') : '';
+}
+
 /** "11:00:00" → "11:00". */
 export function formatHora(hora: string | null | undefined): string {
   return hora ? hora.slice(0, 5) : '—';

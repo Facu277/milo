@@ -1,8 +1,8 @@
 import { CheckCircle2, CreditCard, FileUp, Landmark, Mail, XCircle } from 'lucide-react';
 import { useCallback, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { useComprobanteTransferencia, useMiTurno, usePagoMercadoPago } from '../../api/cliente';
-import { aApiError } from '../../api/errors';
+import { useComprobanteTransferencia, useDatosTransferencia, useMiTurno, usePagoMercadoPago } from '../../api/cliente';
+import { CODIGO_BLOQUEO_EXPIRADO, CODIGO_TRANSFERENCIA_NO_DISPONIBLE, aApiError } from '../../api/errors';
 import type { PagoResponse, Turno } from '../../api/types';
 import { Alert } from '../../components/ui/Alert';
 import { Button } from '../../components/ui/Button';
@@ -10,6 +10,7 @@ import { clasesBoton } from '../../components/ui/clases';
 import { Card, PageHeader } from '../../components/ui/Card';
 import { CuentaRegresiva } from '../../components/ui/CuentaRegresiva';
 import { Cargando, ErrorAlert } from '../../components/ui/Estados';
+import { DatosTransferenciaPanel } from './DatosTransferenciaPanel';
 import { ResumenTurno } from '../cliente/ResumenTurno';
 import { formatARS } from '../../lib/format';
 import { desfaseDe } from '../../lib/reglas';
@@ -19,6 +20,8 @@ const AVISO_EXPIRADO =
   'Pasaron los 15 minutos para completar el pago y el horario se liberó. Elegí un horario nuevo para volver a reservar.';
 
 const EXTENSIONES = /\.(pdf|jpe?g|png)$/i;
+
+const SOLO_MERCADO_PAGO = 'Este negocio solo acepta Mercado Pago';
 
 export function CheckoutPage() {
   const { turnoId } = useParams();
@@ -30,8 +33,12 @@ export function CheckoutPage() {
   const [archivo, setArchivo] = useState<File | null>(null);
   const [errorArchivo, setErrorArchivo] = useState<string>();
   const [ultimoPago, setUltimoPago] = useState<PagoResponse | null>(null);
+  // El 409 del POST del comprobante es definitivo aunque después se resetee la mutación.
+  const [comprobanteRechazadoPorNegocio, setComprobanteRechazadoPorNegocio] = useState(false);
 
   const datos = turno.data;
+  // Los datos bancarios se piden recién al elegir transferencia (minimización, Ley 25.326).
+  const datosTransferencia = useDatosTransferencia(turnoId, medio === 'TRANSFERENCIA' && datos?.estado === 'PENDIENTE_PAGO');
   const volverAlSelector = useCallback(() => {
     if (!datos) return;
     navigate(rutaSelectorDe(datos), { replace: true, state: { aviso: AVISO_EXPIRADO } });
@@ -41,9 +48,16 @@ export function CheckoutPage() {
   if (turno.error || !datos) return <ErrorAlert error={turno.error} titulo="No encontramos esta reserva" reintentar={() => void turno.refetch()} />;
 
   const errorPago = aApiErrorSiHay(mp.error ?? transferencia.error);
-  if (errorPago?.codigo === 'BLOQUEO_EXPIRADO') {
+  const errorDatosTransferencia = aApiErrorSiHay(datosTransferencia.error);
+  if (errorPago?.codigo === CODIGO_BLOQUEO_EXPIRADO || errorDatosTransferencia?.codigo === CODIGO_BLOQUEO_EXPIRADO) {
     return <Expirado turno={datos} />;
   }
+  // 409: el negocio no informó CBU ni alias (lo dice el GET de datos o el POST del comprobante).
+  const sinTransferencia =
+    comprobanteRechazadoPorNegocio ||
+    errorDatosTransferencia?.codigo === CODIGO_TRANSFERENCIA_NO_DISPONIBLE ||
+    errorPago?.codigo === CODIGO_TRANSFERENCIA_NO_DISPONIBLE;
+  const medioActivo = sinTransferencia ? 'MP' : medio;
 
   if (datos.estado === 'CONFIRMADO') {
     return <Confirmado turno={datos} pago={ultimoPago} />;
@@ -80,7 +94,15 @@ export function CheckoutPage() {
     }
     setErrorArchivo(undefined);
     mp.reset();
-    transferencia.mutate({ turnoId: datos.id, archivo }, { onSuccess: setUltimoPago });
+    transferencia.mutate(
+      { turnoId: datos.id, archivo },
+      {
+        onSuccess: setUltimoPago,
+        onError: (e) => {
+          if (aApiError(e).codigo === CODIGO_TRANSFERENCIA_NO_DISPONIBLE) setComprobanteRechazadoPorNegocio(true);
+        },
+      },
+    );
   };
 
   return (
@@ -92,15 +114,28 @@ export function CheckoutPage() {
           <Card>
             <h2 className="text-lg font-semibold">Elegí cómo pagar</h2>
             <div className="mt-3 grid grid-cols-2 gap-2" role="tablist" aria-label="Medio de pago">
-              <button type="button" role="tab" aria-selected={medio === 'MP'} onClick={() => setMedio('MP')} className={`flex items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium ${medio === 'MP' ? 'border-primary bg-primary text-white' : 'border-primary/20'}`}>
+              <button type="button" role="tab" aria-selected={medioActivo === 'MP'} onClick={() => setMedio('MP')} className={`flex items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium ${medioActivo === 'MP' ? 'border-primary bg-primary text-white' : 'border-primary/20'}`}>
                 <CreditCard className="size-4" aria-hidden /> Mercado Pago
               </button>
-              <button type="button" role="tab" aria-selected={medio === 'TRANSFERENCIA'} onClick={() => setMedio('TRANSFERENCIA')} className={`flex items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium ${medio === 'TRANSFERENCIA' ? 'border-primary bg-primary text-white' : 'border-primary/20'}`}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={medioActivo === 'TRANSFERENCIA'}
+                aria-describedby={sinTransferencia ? 'solo-mercado-pago' : undefined}
+                disabled={sinTransferencia}
+                onClick={() => setMedio('TRANSFERENCIA')}
+                className={`flex items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 ${medioActivo === 'TRANSFERENCIA' ? 'border-primary bg-primary text-white' : 'border-primary/20'}`}
+              >
                 <Landmark className="size-4" aria-hidden /> Transferencia
               </button>
             </div>
+            {sinTransferencia && (
+              <p id="solo-mercado-pago" role="status" className="mt-3 rounded-lg border border-warning/50 bg-warning/10 px-3 py-2 text-sm font-medium text-primary">
+                {SOLO_MERCADO_PAGO}. Podés pagar con Mercado Pago mientras siga corriendo el contador.
+              </p>
+            )}
 
-            {medio === 'MP' ? (
+            {medioActivo === 'MP' ? (
               <div className="mt-4 space-y-3" role="tabpanel">
                 <p className="text-sm text-primary/80">Simulá la respuesta de la pasarela de Mercado Pago. Si el pago se rechaza podés reintentar mientras el contador siga corriendo.</p>
                 <div className="flex flex-wrap gap-2">
@@ -117,7 +152,14 @@ export function CheckoutPage() {
                 <p className="text-sm text-primary/80">
                   Transferí <strong>{formatARS(datos.montoArs)}</strong> a la cuenta del negocio y adjuntá el comprobante antes de que termine el contador. Al recibirlo, el turno queda confirmado.
                 </p>
-                <Alert tipo="info">El portal público no informa el CBU/alias del negocio; en esta simulación alcanza con adjuntar un archivo (solo se guarda su nombre).</Alert>
+                {datosTransferencia.isPending ? (
+                  <Cargando texto="Cargando los datos bancarios del negocio…" />
+                ) : datosTransferencia.data ? (
+                  <DatosTransferenciaPanel datos={datosTransferencia.data} />
+                ) : (
+                  <ErrorAlert error={datosTransferencia.error} titulo="No pudimos cargar los datos bancarios" reintentar={() => void datosTransferencia.refetch()} />
+                )}
+                <p className="text-xs text-primary/70">Simulación MVP: del comprobante solo se guarda el nombre del archivo.</p>
                 <div>
                   <label htmlFor="comprobante" className="block text-sm font-medium">
                     Comprobante (.pdf, .jpg o .png)
@@ -137,7 +179,7 @@ export function CheckoutPage() {
                     </p>
                   )}
                 </div>
-                <Button type="submit" variante="acento" disabled={pagando} cargando={transferencia.isPending} icono={<FileUp className="size-4" aria-hidden />}>
+                <Button type="submit" variante="acento" disabled={pagando || !datosTransferencia.data} cargando={transferencia.isPending} icono={<FileUp className="size-4" aria-hidden />}>
                   Enviar comprobante
                 </Button>
               </form>
@@ -148,7 +190,7 @@ export function CheckoutPage() {
                 {ultimoPago.mensaje}
               </Alert>
             )}
-            {errorPago && <ErrorAlert error={errorPago} className="mt-4" />}
+            {errorPago && errorPago.codigo !== CODIGO_TRANSFERENCIA_NO_DISPONIBLE && <ErrorAlert error={errorPago} className="mt-4" />}
           </Card>
         </div>
         <ResumenTurno turno={datos} />
