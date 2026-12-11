@@ -14,12 +14,14 @@ import { sessionStore } from '../auth/session';
  * como en AppLayout, para que la auditoría de axe evalúe los landmarks igual que en la app
  * ({@code sinMain} cuando el test monta el propio AppLayout).
  */
-export function renderConProveedores(ui: ReactElement, { ruta = '/', sinMain = false }: { ruta?: string; sinMain?: boolean } = {}) {
+export function renderConProveedores(ui: ReactElement, { ruta = '/', sinMain = false, estado }: { ruta?: string; sinMain?: boolean; estado?: unknown } = {}) {
+  const [pathname = '/', search = ''] = ruta.split('?');
+  const entrada = estado === undefined ? ruta : { pathname, search: search ? `?${search}` : '', state: estado };
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <MemoryRouter initialEntries={[ruta]}>
+        <MemoryRouter initialEntries={[entrada]}>
           {sinMain ? ui : <main>{ui}</main>}
         </MemoryRouter>
       </AuthProvider>

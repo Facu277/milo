@@ -221,11 +221,40 @@ describe('<AdminAgendasPage /> — franjas de agenda', () => {
     expect(await within(dialogo).findByRole('alert')).toHaveTextContent('El empleado no está habilitado para prestar ese servicio.');
   });
 
-  it('eliminar: hoy no pide confirmación y llama directo al DELETE (ver pendientes en docs/07)', async () => {
+  it('eliminar: pide confirmación; "Cancelar" no borra y devuelve el foco al ícono', async () => {
+    renderPagina();
+    const del = vi.spyOn(api, 'delete').mockResolvedValue({ data: undefined });
+    const icono = await screen.findByRole('button', { name: 'Eliminar franja de Lunes 09:00' });
+    await userEvent.click(icono);
+    const dialogo = screen.getByRole('dialog', { name: 'Eliminar franja' });
+    expect(dialogo).toHaveTextContent('Lunes de 09:00 a 13:00 hs');
+    expect(dialogo).toHaveTextContent(SOFIA.nombreCompleto);
+    // El foco inicial va a la opción segura.
+    expect(within(dialogo).getByRole('button', { name: 'Cancelar' })).toHaveFocus();
+    await expectSinViolaciones();
+    await userEvent.click(within(dialogo).getByRole('button', { name: 'Cancelar' }));
+    expect(del).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(icono).toHaveFocus();
+  });
+
+  it('eliminar: al confirmar llama al DELETE y cierra el diálogo', async () => {
     renderPagina();
     const del = vi.spyOn(api, 'delete').mockResolvedValue({ data: undefined });
     await userEvent.click(await screen.findByRole('button', { name: 'Eliminar franja de Lunes 09:00' }));
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Eliminar franja' })).getByRole('button', { name: 'Eliminar franja' }));
     expect(del).toHaveBeenCalledWith(`/admin/agendas/${LUNES.id}`);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('eliminar: si el backend rechaza, el error se muestra dentro del diálogo, que sigue abierto', async () => {
+    renderPagina();
+    vi.spyOn(api, 'delete').mockRejectedValue(errorApi(409, 'CONFLICTO', 'No se pudo eliminar la franja.'));
+    await userEvent.click(await screen.findByRole('button', { name: 'Eliminar franja de Lunes 09:00' }));
+    const dialogo = screen.getByRole('dialog', { name: 'Eliminar franja' });
+    await userEvent.click(within(dialogo).getByRole('button', { name: 'Eliminar franja' }));
+    expect(await within(dialogo).findByText('No se pudo eliminar la franja.')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Eliminar franja' })).toBeInTheDocument();
   });
 
   it('el formulario de franja no tiene violaciones de axe', async () => {

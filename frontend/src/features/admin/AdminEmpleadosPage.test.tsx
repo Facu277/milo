@@ -160,12 +160,35 @@ describe('<AdminEmpleadosPage /> — ABM del equipo', () => {
     expect(await within(dialogo).findByRole('alert')).toHaveTextContent('El negocio debe conservar al menos un administrador activo.');
   });
 
-  it('desactivar: PATCH /estado sin confirmación; el admin no puede desactivarse a sí mismo', async () => {
+  it('desactivar: pide confirmación antes del PATCH /estado; el admin no puede desactivarse a sí mismo', async () => {
     renderPagina();
     const patch = vi.spyOn(api, 'patch').mockResolvedValue({ data: { ...SOFIA, activo: false } });
     expect(within(await tarjetaDe(LUCIA.nombreCompleto)).queryByRole('button', { name: /desactivar/i })).not.toBeInTheDocument();
-    await userEvent.click(within(await tarjetaDe(SOFIA.nombreCompleto)).getByRole('button', { name: /desactivar/i }));
+    const disparador = within(await tarjetaDe(SOFIA.nombreCompleto)).getByRole('button', { name: /desactivar/i });
+
+    await userEvent.click(disparador);
+    let dialogo = screen.getByRole('dialog', { name: 'Desactivar integrante' });
+    expect(dialogo).toHaveTextContent(SOFIA.nombreCompleto);
+    await expectSinViolaciones();
+    await userEvent.keyboard('{Escape}');
+    expect(patch).not.toHaveBeenCalled();
+    expect(disparador).toHaveFocus();
+
+    await userEvent.click(disparador);
+    dialogo = screen.getByRole('dialog', { name: 'Desactivar integrante' });
+    await userEvent.click(within(dialogo).getByRole('button', { name: 'Desactivar' }));
     expect(patch).toHaveBeenCalledWith(`/admin/empleados/${SOFIA.id}/estado`, { activo: false });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('activar un integrante inactivo no pide confirmación', async () => {
+    stubGet({ '/admin/empleados': [LUCIA, { ...SOFIA, activo: false }], '/admin/servicios': SERVICIOS });
+    iniciarSesionComo('ADMIN', { id: ADMIN_ID });
+    renderConProveedores(<AdminEmpleadosPage />);
+    const patch = vi.spyOn(api, 'patch').mockResolvedValue({ data: SOFIA });
+    await userEvent.click(within(await tarjetaDe(SOFIA.nombreCompleto)).getByRole('button', { name: /^activar/i }));
+    expect(patch).toHaveBeenCalledWith(`/admin/empleados/${SOFIA.id}/estado`, { activo: true });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('habilitación de servicios: marcar y desmarcar llama a PUT/DELETE del par empleado-servicio', async () => {

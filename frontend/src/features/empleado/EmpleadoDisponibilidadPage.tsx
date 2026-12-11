@@ -5,9 +5,10 @@ import type { AgendaFranja } from '../../api/types';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card, PageHeader } from '../../components/ui/Card';
-import { ErrorAlert, EstadoConsulta, Vacio } from '../../components/ui/Estados';
+import { EstadoConsulta, Vacio } from '../../components/ui/Estados';
 import { Modal } from '../../components/ui/Modal';
 import { AgendaFranjasLista } from '../admin/AgendaFranjasLista';
+import { ConfirmarEliminarFranja } from '../admin/ConfirmarEliminarFranja';
 import { FranjaForm } from '../admin/FranjaForm';
 
 /** Disponibilidad propia: días, franjas, intervalo (buffer) y duración en modo flexible. */
@@ -17,12 +18,17 @@ export function EmpleadoDisponibilidadPage() {
   const guardar = useGuardarMiFranja();
   const eliminar = useEliminarMiFranja();
   const [editando, setEditando] = useState<AgendaFranja | 'nueva' | null>(null);
+  const [aEliminar, setAEliminar] = useState<AgendaFranja | null>(null);
   // Un servicio sin duración fija indica que el negocio delega la duración en el prestador.
   const flexible = (servicios.data ?? []).some((s) => s.duracionMinutos === null);
 
   const cerrar = () => {
     setEditando(null);
     guardar.reset();
+  };
+  const cerrarEliminar = () => {
+    setAEliminar(null);
+    eliminar.reset();
   };
 
   return (
@@ -50,10 +56,17 @@ export function EmpleadoDisponibilidadPage() {
           )}
         </EstadoConsulta>
       </Card>
-      <ErrorAlert error={eliminar.error} />
       <EstadoConsulta consulta={agenda} vacio={<Vacio titulo="No cargaste franjas todavía.">Sin franjas no aparecés en el portal de reservas.</Vacio>}>
-        {(franjas) => <AgendaFranjasLista franjas={franjas} mostrarEmpleado={false} onEditar={setEditando} onEliminar={(f) => eliminar.mutate(f.id)} eliminando={eliminar.isPending} />}
+        {(franjas) => <AgendaFranjasLista franjas={franjas} mostrarEmpleado={false} onEditar={setEditando} onEliminar={setAEliminar} eliminando={eliminar.isPending} />}
       </EstadoConsulta>
+      <ConfirmarEliminarFranja
+        franja={aEliminar}
+        mostrarEmpleado={false}
+        eliminando={eliminar.isPending}
+        error={eliminar.error}
+        onCerrar={cerrarEliminar}
+        onConfirmar={(f) => eliminar.mutate(f.id, { onSuccess: cerrarEliminar })}
+      />
       {editando && (
         <Modal abierto titulo={editando === 'nueva' ? 'Nueva franja' : 'Editar franja'} onCerrar={cerrar}>
           <FranjaForm

@@ -14,7 +14,7 @@ const VARIANTES: Record<Variante, string> = {
 export const TAMANIOS = {
   sm: 'px-2.5 py-1.5 text-sm gap-1.5',
   md: 'px-4 py-2 text-sm gap-2',
-  lg: 'px-5 py-3 text-base gap-2',
+  lg: 'px-5 py-3 text-md gap-2',
 } as const;
 
 export type Tamanio = keyof typeof TAMANIOS;

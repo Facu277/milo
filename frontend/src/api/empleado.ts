@@ -36,9 +36,9 @@ export function useEliminarMiFranja() {
     mutationFn: async (id: string) => {
       await api.delete(`/empleado/agenda/${id}`);
     },
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['empleado', 'agenda'] });
-      void qc.invalidateQueries({ queryKey: ['admin', 'agendas'] });
+    // Se espera la nueva lista: el diálogo de confirmación se cierra con la franja ya fuera del DOM.
+    onSuccess: async () => {
+      await Promise.all([qc.invalidateQueries({ queryKey: ['empleado', 'agenda'] }), qc.invalidateQueries({ queryKey: ['admin', 'agendas'] })]);
     },
   });
 }

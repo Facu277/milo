@@ -101,6 +101,16 @@ export function esRutaDeAccionValida(ruta: string | null | undefined): ruta is s
 }
 
 /**
+ * Aviso inicial del checkout para lectores de pantalla (WCAG 2.2.1: se informa el límite de
+ * tiempo al empezar). Solo si quedan más de 5 minutos; si no, ya corresponde el aviso de umbral.
+ */
+export function avisoInicioCheckout(restanteMs: number): string {
+  if (restanteMs <= 5 * 60_000) return '';
+  const minutos = Math.ceil(restanteMs / 60_000);
+  return `Tenés ${minutos} minutos para completar el pago. Te avisamos cuando queden 5 minutos y 1 minuto.`;
+}
+
+/**
  * Aviso para lectores de pantalla: el role="timer" no se anuncia solo (aria-live off implícito),
  * así que una región aparte avisa al cruzar los umbrales de 5 y 1 minuto. El texto cambia solo
  * en esos umbrales, de modo que no se interrumpe al usuario cada segundo.

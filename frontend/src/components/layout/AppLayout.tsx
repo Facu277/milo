@@ -125,7 +125,8 @@ export function AppLayout() {
           </nav>
         </div>
       </header>
-      <main id="contenido" className="mx-auto w-full max-w-7xl flex-1 px-4 py-6">
+      {/* tabIndex -1: destino del skip link y del foco cuando un diálogo se cierra y su disparador ya no existe. */}
+      <main id="contenido" tabIndex={-1} className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 focus:outline-none">
         <Outlet />
       </main>
       <footer className="border-t border-primary/10 bg-white">

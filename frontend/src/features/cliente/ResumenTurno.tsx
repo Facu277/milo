@@ -30,7 +30,7 @@ export function ResumenTurno({ turno, titulo = 'Detalle del turno' }: { turno: T
           </span>
         </Fila>
         <Fila etiqueta="Monto">
-          <span className="text-base font-bold">{formatARS(turno.montoArs)}</span>
+          <span className="text-md font-bold">{formatARS(turno.montoArs)}</span>
         </Fila>
         {turno.metodoPago && <Fila etiqueta="Medio de pago">{ETIQUETA_METODO_PAGO[turno.metodoPago]}</Fila>}
         {turno.estado === 'CANCELADO' && (

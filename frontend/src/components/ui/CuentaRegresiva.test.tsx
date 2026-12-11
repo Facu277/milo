@@ -64,4 +64,39 @@ describe('<CuentaRegresiva />', () => {
     });
     expect(aviso).toHaveTextContent('Queda menos de 1 minuto para completar el pago.');
   });
+
+  it('al empezar anuncia el límite (WCAG 2.2.1) en una región polite, después de montarse', () => {
+    render(<CuentaRegresiva bloqueoExpiraEn="2026-12-11T10:15:00-03:00" />);
+    const inicio = screen.getByTestId('aviso-inicio');
+    expect(inicio).toHaveAttribute('aria-live', 'polite');
+    // Vacía al montarse: si el texto llega junto con la región, NVDA no lo anuncia.
+    expect(inicio).toBeEmptyDOMElement();
+    act(() => {
+      vi.advanceTimersByTime(600);
+    });
+    expect(inicio).toHaveTextContent('Tenés 15 minutos para completar el pago.');
+    expect(screen.getByTestId('aviso-tiempo')).toBeEmptyDOMElement();
+    // No se repite cada segundo ni cambia con el contador.
+    act(() => {
+      vi.advanceTimersByTime(2 * 60_000);
+    });
+    expect(inicio).toHaveTextContent('Tenés 15 minutos para completar el pago.');
+  });
+
+  it('si al entrar quedan 5 minutos o menos, no hay aviso inicial: se anuncia el umbral', () => {
+    render(<CuentaRegresiva bloqueoExpiraEn="2026-12-11T10:03:00-03:00" />);
+    act(() => {
+      vi.advanceTimersByTime(600);
+    });
+    expect(screen.getByTestId('aviso-inicio')).toBeEmptyDOMElement();
+    expect(screen.getByTestId('aviso-tiempo')).toHaveTextContent('Quedan menos de 5 minutos para completar el pago.');
+  });
+
+  it('al vencer, la región assertive anuncia "Se venció el tiempo para pagar."', () => {
+    render(<CuentaRegresiva bloqueoExpiraEn="2026-12-11T10:00:05-03:00" />);
+    act(() => {
+      vi.advanceTimersByTime(6000);
+    });
+    expect(screen.getByTestId('aviso-tiempo')).toHaveTextContent('Se venció el tiempo para pagar.');
+  });
 });
