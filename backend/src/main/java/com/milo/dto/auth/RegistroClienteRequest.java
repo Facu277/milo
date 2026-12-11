@@ -1,5 +1,6 @@
 package com.milo.dto.auth;
 
+import com.milo.dto.comun.Patrones;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -29,7 +30,7 @@ public record RegistroClienteRequest(
                 message = "El teléfono solo admite dígitos, espacios, guiones, paréntesis y un '+' inicial (6 a 30 caracteres).")
         String telefono,
 
-        @Pattern(regexp = "^([0-9]{7,8})?$", message = "El DNI debe tener 7 u 8 dígitos, sin puntos.")
+        @Pattern(regexp = Patrones.DNI_OPCIONAL, message = Patrones.MSG_DNI)
         String dni,
 
         @NotBlank(message = "La contraseña es obligatoria.")

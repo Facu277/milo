@@ -14,6 +14,8 @@ import com.milo.exception.CredencialesInvalidasException;
 import com.milo.exception.RecursoNoEncontradoException;
 import com.milo.repository.TurnoRepository;
 import com.milo.support.IntegracionTestBase;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -55,6 +57,9 @@ class PrivacidadArcoServiceIT extends IntegracionTestBase {
 
     @Autowired
     PasswordEncoder passwordEncoder;
+
+    @PersistenceContext
+    EntityManager entityManager;
 
     UUID turnoConComprobante;
     UUID checkoutPendiente;
@@ -186,6 +191,53 @@ class PrivacidadArcoServiceIT extends IntegracionTestBase {
                 .hasMessageContaining("TRN-101").hasMessageContaining("TRN-104");
 
         assertThat(jdbc.queryForMap("select * from clientes where id = ?", JUAN_CLIENTE)).isEqualTo(antes);
+    }
+
+    /**
+     * Motivo de cancelación (texto libre): el escrito por el cliente se reemplaza completo, el del
+     * negocio pierde solo los identificadores del titular y los textos fijos del sistema se
+     * conservan. Incluye un turno CONFIRMADO ya pasado en espera de decisión (lo toma también el
+     * {@code FOR UPDATE} de no terminales) con comprobante, para verificar que depurar su motivo
+     * en memoria no pisa el comprobante disociado por el bulk update al hacer flush.
+     */
+    @Test
+    void disociaLosMotivosDeCancelacionSegunQuienLosEscribio() {
+        UUID motivoDelCliente = turno(jdbc).cliente(TOMAS_CLIENTE).negocio(NEGOCIO_BARBERIA).empleado(LUCAS_EMPLEADO)
+                .servicio(SRV_CORTE_CLASICO).fecha(hoy().minusDays(20)).horario(LocalTime.of(10, 0), LocalTime.of(10, 50))
+                .estado("CANCELADO").cancelado("CLIENTE", "No llego, soy Tomás Gutiérrez: llamame al +54 9 11 6000-0003")
+                .insertar();
+        UUID motivoDelEmpleado = turno(jdbc).cliente(TOMAS_CLIENTE).negocio(NEGOCIO_BARBERIA).empleado(LUCAS_EMPLEADO)
+                .servicio(SRV_CORTE_CLASICO).fecha(hoy().minusDays(21)).horario(LocalTime.of(10, 0), LocalTime.of(10, 50))
+                .estado("CANCELADO").reembolsado(true)
+                .cancelado("EMPLEADO", "Avisamos a Tomás Gutiérrez (tomas.g@yahoo.com.ar, DNI 35444555): corte de luz.")
+                .insertar();
+        UUID esperandoDecision = turno(jdbc).cliente(TOMAS_CLIENTE).negocio(NEGOCIO_BARBERIA).empleado(LUCAS_EMPLEADO)
+                .servicio(SRV_CORTE_CLASICO).fecha(hoy().minusDays(22)).horario(LocalTime.of(10, 0), LocalTime.of(10, 50))
+                .estado("CONFIRMADO").metodoPago("TRANSFERENCIA").comprobante("simulado://comprobantes/gutierrez.pdf")
+                .cancelado("ADMIN", "El local cierra. Le avisamos a GUTIÉRREZ por teléfono.").insertar();
+
+        privacidadArcoService.suprimir(new SupresionDatosRequest(true));
+        entityManager.flush(); // lo que haría el commit: ninguna entidad sucia debe pisar los bulk updates
+
+        assertThat(motivo(motivoDelCliente)).isEqualTo(PrivacidadArcoService.MOTIVO_SUPRIMIDO);
+        assertThat(motivo(motivoDelEmpleado))
+                .isEqualTo("Avisamos a [dato suprimido] ([dato suprimido], DNI [dato suprimido]): corte de luz.");
+        assertThat(motivo(esperandoDecision)).isEqualTo("El local cierra. Le avisamos a [dato suprimido] por teléfono.");
+        assertThat(jdbc.queryForObject("select comprobante_url from turnos where id = ?", String.class,
+                esperandoDecision)).endsWith("/comprobante-suprimido");
+        // Textos fijos del sistema (sin datos personales): se conservan.
+        assertThat(motivo(TRN_105)).isEqualTo(CancelacionService.MOTIVO_CLIENTE_CON_PAGO);
+        assertThat(motivo(checkoutPendiente)).isEqualTo(CancelacionService.MOTIVO_CLIENTE_SIN_PAGO);
+        // Quién canceló y el reembolso (registro contable) no cambian.
+        assertThat(jdbc.queryForMap("select cancelado_por, reembolsado from turnos where id = ?", motivoDelEmpleado))
+                .containsEntry("cancelado_por", "EMPLEADO").containsEntry("reembolsado", true);
+        for (String dato : DATOS_PERSONALES_TOMAS) {
+            assertThat(apariciones(dato)).as("apariciones de '%s' tras la supresión", dato).isZero();
+        }
+    }
+
+    private String motivo(UUID turnoId) {
+        return jdbc.queryForObject("select motivo_cancelacion from turnos where id = ?", String.class, turnoId);
     }
 
     /** Cantidad de celdas con el dato en todas las columnas que pueden contener datos personales. */

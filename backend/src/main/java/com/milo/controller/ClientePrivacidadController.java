@@ -34,7 +34,7 @@ public class ClientePrivacidadController {
         return privacidadArcoService.exportar();
     }
 
-    /** Rectificación de nombre, teléfono y/o email. Si cambia el email devuelve un token nuevo. */
+    /** Rectificación de nombre, teléfono, email y/o DNI. Si cambia el email devuelve un token nuevo. */
     @PatchMapping("/rectificar")
     public RectificacionDatosResponse rectificar(@Valid @RequestBody RectificacionDatosRequest request) {
         return privacidadArcoService.rectificar(request);

@@ -12,6 +12,7 @@ import com.milo.domain.entity.UsuarioNegocio;
 import com.milo.domain.enums.CanceladoPor;
 import com.milo.domain.enums.EstadoNegocio;
 import com.milo.domain.enums.EstadoTurno;
+import com.milo.domain.enums.RolSistema;
 import com.milo.dto.agenda.SlotDisponibleResponse;
 import com.milo.dto.turno.ReasignacionEmpleadoRequest;
 import com.milo.dto.turno.ReservaRequest;
@@ -463,8 +464,24 @@ public class TurnoService {
         }
     }
 
+    /**
+     * Respuesta para el usuario autenticado. La {@link TurnoMapper.Vista} se deriva del rol del
+     * JWT en un único lugar, así toda operación que devuelva un turno (agenda, reasignación,
+     * cancelaciones del ADMIN/EMPLEADO en {@link CancelacionService}, pagos) aplica la misma regla.
+     * <b>Fail-closed:</b> solo un principal {@code CLIENTE} recibe la vista
+     * {@link TurnoMapper.Vista#TITULAR}; ADMIN, EMPLEADO o la ausencia de principal reciben
+     * {@link TurnoMapper.Vista#NEGOCIO} (cliente enmascarado en {@code PENDIENTE_PAGO}). Los
+     * endpoints de cliente solo exponen turnos del propio titular ({@code findByIdAndClienteId}).
+     */
     TurnoResponse aResponse(Turno turno) {
-        return TurnoMapper.aResponse(turno, clock.instant(), reservaProperties.politicaReprogramacion());
+        return TurnoMapper.aResponse(turno, clock.instant(), reservaProperties.politicaReprogramacion(), vistaActual());
+    }
+
+    TurnoMapper.Vista vistaActual() {
+        boolean esCliente = authContext.usuarioActualOpcional()
+                .map(u -> u.tieneRol(RolSistema.CLIENTE))
+                .orElse(false);
+        return esCliente ? TurnoMapper.Vista.TITULAR : TurnoMapper.Vista.NEGOCIO;
     }
 
     static RecursoNoEncontradoException turnoNoEncontrado() {

@@ -1,9 +1,11 @@
 package com.milo.controller;
 
 import static com.milo.support.SeedIds.*;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -113,6 +115,59 @@ class ClienteControllerIT extends ControllerIntegracionTestBase {
     void supresionConTurnosFuturosResponde409() throws Exception {
         esProblemDetail(ejecutarJson(delete("/api/v1/clientes/me/privacidad/suprimir"), tokenClienteJuan(),
                 "{\"confirmo\":true}"), 409, "SUPRESION_CON_TURNOS_ACTIVOS");
+    }
+
+    @Test
+    void rectificacionDelDniResponde200YQuedaPersistido() throws Exception {
+        ejecutarJson(patch("/api/v1/clientes/me/privacidad/rectificar"), tokenClienteJuan(), "{\"dni\":\"40111222\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.camposModificados.length()").value(1))
+                .andExpect(jsonPath("$.camposModificados[0]").value("dni"))
+                .andExpect(jsonPath("$.datos.dni").value("40111222"))
+                .andExpect(jsonPath("$.emailModificado").value(false));
+
+        assertThat(jdbc.queryForObject("select dni from clientes where id = ?",
+                String.class, JUAN_CLIENTE)).isEqualTo("40111222");
+    }
+
+    @Test
+    void rectificacionConDniVacioQuitaElDniOpcional() throws Exception {
+        ejecutarJson(patch("/api/v1/clientes/me/privacidad/rectificar"), tokenClienteJuan(), "{\"dni\":\"\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.camposModificados[0]").value("dni"))
+                .andExpect(jsonPath("$.datos.dni").doesNotExist());
+
+        assertThat(jdbc.queryForObject("select dni from clientes where id = ?",
+                String.class, JUAN_CLIENTE)).isNull();
+    }
+
+    @Test
+    void rectificacionConDniInvalidoResponde400ConLaMismaReglaQueElRegistro() throws Exception {
+        for (String invalido : new String[] {"30.111.222", "123456", "123456789", "3011122A"}) {
+            es400DeValidacion(ejecutarJson(patch("/api/v1/clientes/me/privacidad/rectificar"), tokenClienteJuan(),
+                    "{\"dni\":\"" + invalido + "\"}"), "dni");
+        }
+        assertThat(jdbc.queryForObject("select dni from clientes where id = ?",
+                String.class, JUAN_CLIENTE)).isEqualTo("30111222");
+    }
+
+    @Test
+    void rectificacionConUnDniYaUsadoPorOtroClienteSeAceptaPorqueNoHayRestriccionDeUnicidad() throws Exception {
+        // V1..V4 no definen UNIQUE sobre clientes.dni: Tomás tiene 35444555.
+        ejecutarJson(patch("/api/v1/clientes/me/privacidad/rectificar"), tokenClienteJuan(), "{\"dni\":\"35444555\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.datos.dni").value("35444555"));
+    }
+
+    @Test
+    void rectificacionConValoresIdenticosALosActualesResponde200SinCambios() throws Exception {
+        ejecutarJson(patch("/api/v1/clientes/me/privacidad/rectificar"), tokenClienteJuan(),
+                "{\"nombreCompleto\":\"Juan Ignacio Pérez\",\"telefono\":\"+54 9 11 6000-0001\","
+                        + "\"email\":\"" + EMAIL_JUAN + "\",\"dni\":\"30111222\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.camposModificados.length()").value(0))
+                .andExpect(jsonPath("$.emailModificado").value(false))
+                .andExpect(jsonPath("$.nuevaSesion").doesNotExist());
     }
 
     private static String reserva(LocalDate fecha, String hora) {

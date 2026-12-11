@@ -101,7 +101,8 @@ class CancelacionServiceTest {
     private void usarReloj(Clock clock) {
         service = new CancelacionService(turnoRepository, turnoService, notificacionService, props, authContext, clock);
         lenient().when(turnoService.aResponse(any(Turno.class)))
-                .thenAnswer(inv -> TurnoMapper.aResponse(inv.getArgument(0), clock.instant(), props.politicaReprogramacion()));
+                .thenAnswer(inv -> TurnoMapper.aResponse(inv.getArgument(0), clock.instant(), props.politicaReprogramacion(),
+                        TurnoMapper.Vista.TITULAR));
     }
 
     private void loginCliente() {

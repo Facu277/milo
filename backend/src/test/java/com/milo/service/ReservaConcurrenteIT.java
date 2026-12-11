@@ -62,10 +62,12 @@ class ReservaConcurrenteIT extends IntegracionTestBase {
     void limpiar() throws InterruptedException {
         pool.shutdownNow();
         pool.awaitTermination(10, TimeUnit.SECONDS);
-        for (LocalDate fecha : fechasUsadas) {
-            jdbc.update("delete from turnos where fecha = ? and codigo_reserva not in "
-                    + "('TRN-101', 'TRN-102', 'TRN-103', 'TRN-104', 'TRN-105')", java.sql.Date.valueOf(fecha));
-        }
+        fechasUsadas.forEach(this::borrarReservasDe);
+    }
+
+    private void borrarReservasDe(LocalDate fecha) {
+        jdbc.update("delete from turnos where fecha = ? and codigo_reserva not in "
+                + "('TRN-101', 'TRN-102', 'TRN-103', 'TRN-104', 'TRN-105')", java.sql.Date.valueOf(fecha));
     }
 
     @Test
@@ -88,6 +90,10 @@ class ReservaConcurrenteIT extends IntegracionTestBase {
                     .findFirst().orElseThrow();
             assertThat(ganador.estado().name()).isEqualTo("PENDIENTE_PAGO");
             assertThat(ganador.bloqueoExpiraEn()).isNotNull();
+            // El checkout ganador queda confirmado en la BD con su bloqueo vigente: sin borrarlo,
+            // un mismo cliente que gane 4 de las 5 rondas chocaría con el límite de reservas
+            // pendientes (milo.reserva.max-pendientes-por-cliente = 3) y el test sería flaky.
+            borrarReservasDe(fecha);
         }
     }
 

@@ -63,6 +63,27 @@ class PrivacidadRepositoriosContratoTest {
     }
 
     @Test
+    void disociarMotivosSoloReemplazaElMotivoEscritoPorElClienteYPreservaLosTextosDelSistema() {
+        String q = jpql(TurnoRepository.class, "disociarMotivosEscritosPorCliente");
+        assertThat(q).startsWith("update Turno");
+        assertThat(clausulaSet(q)).isEqualTo("t.motivoCancelacion = :neutro");
+        assertThat(q).contains("t.cliente.id = :clienteId")
+                .contains("t.canceladoPor = com.milo.domain.enums.CanceladoPor.CLIENTE")
+                .contains("t.motivoCancelacion is not null")
+                .contains("t.motivoCancelacion not in :textosSistema");
+        assertThat(metodo(TurnoRepository.class, "disociarMotivosEscritosPorCliente").getAnnotation(Modifying.class)
+                .flushAutomatically()).isTrue();
+    }
+
+    @Test
+    void motivosDelNegocioSoloIncluyeLosRedactadosPorEmpleadoOAdmin() {
+        String q = jpql(TurnoRepository.class, "findConMotivoDelNegocioDeCliente");
+        assertThat(q).contains("t.cliente.id = :clienteId").contains("t.motivoCancelacion is not null")
+                .contains("CanceladoPor.EMPLEADO").contains("CanceladoPor.ADMIN")
+                .doesNotContain("CanceladoPor.CLIENTE").doesNotContain("SISTEMA_EXPIRACION");
+    }
+
+    @Test
     void noTerminalesDeClienteIncluyePendienteConfirmadoYEnCurso() {
         String q = jpql(TurnoRepository.class, "bloquearNoTerminalesDeCliente");
         assertThat(q).contains("PENDIENTE_PAGO").contains("CONFIRMADO").contains("EN_CURSO")

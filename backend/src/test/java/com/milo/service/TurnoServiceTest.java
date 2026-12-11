@@ -125,13 +125,17 @@ class TurnoServiceTest {
     // helpers
     // ------------------------------------------------------------------
 
+    /** Igual que el AuthContext real: usuarioActual() y usuarioActualOpcional() devuelven el mismo principal. */
     private void autenticarCliente() {
-        lenient().when(authContext.usuarioActual())
-                .thenReturn(new UsuarioAutenticado(cliente.getId(), cliente.getEmail(), RolSistema.CLIENTE, null));
+        UsuarioAutenticado principal = new UsuarioAutenticado(cliente.getId(), cliente.getEmail(), RolSistema.CLIENTE,
+                null);
+        lenient().when(authContext.usuarioActual()).thenReturn(principal);
+        lenient().when(authContext.usuarioActualOpcional()).thenReturn(Optional.of(principal));
     }
 
     private void autenticar(UsuarioNegocio u) {
         lenient().when(authContext.usuarioActual()).thenReturn(Fixtures.autenticado(u));
+        lenient().when(authContext.usuarioActualOpcional()).thenReturn(Optional.of(Fixtures.autenticado(u)));
         lenient().when(authContext.negocioIdActual()).thenReturn(u.getNegocio().getId());
     }
 
@@ -1118,6 +1122,138 @@ class TurnoServiceTest {
                 assertThat(t.getEmpleado()).isSameAs(sofia);
                 verificarSinEscrituras();
             }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Checkouts no pagados: el negocio no ve la identidad del cliente
+    // ------------------------------------------------------------------
+
+    @Nested
+    @DisplayName("Enmascarado del cliente en PENDIENTE_PAGO")
+    class EnmascaradoClientePendiente {
+
+        private Turno pendiente;
+        private Turno confirmado;
+
+        @BeforeEach
+        void turnos() {
+            pendiente = turnoDe(sofia, MANIANA, EstadoTurno.PENDIENTE_PAGO);
+            pendiente.setBloqueoExpiraEn(AHORA.plusMinutes(10));
+            confirmado = turnoDe(camila, MANIANA, EstadoTurno.CONFIRMADO);
+            confirmado.setMetodoPago(MetodoPago.MERCADO_PAGO);
+        }
+
+        private void assertEnmascarado(TurnoResponse r) {
+            assertThat(r.clienteNombre()).isEqualTo("J***");
+            assertThat(r.clienteId()).isNull();
+            assertThat(r.toString()).doesNotContain("Juan").doesNotContain("Perez")
+                    .doesNotContain(cliente.getId().toString());
+        }
+
+        @Test
+        void agendaDelAdminEnmascaraSoloLosPendientes() {
+            autenticar(admin);
+            when(turnoRepository.findDeNegocioEntreFechas(negocio.getId(), HOY, HOY.plusDays(7)))
+                    .thenReturn(List.of(pendiente, confirmado));
+
+            List<TurnoResponse> r = service.listarAgendaNegocio(null, null, null, null, null);
+
+            assertEnmascarado(r.get(0));
+            assertThat(r.get(1).clienteNombre()).isEqualTo("Juan Perez");
+            assertThat(r.get(1).clienteId()).isEqualTo(cliente.getId());
+        }
+
+        @Test
+        void detalleDelTurnoParaElAdminEnmascaraElPendiente() {
+            autenticar(admin);
+            when(turnoRepository.findConDetalleByIdAndNegocioId(pendiente.getId(), negocio.getId()))
+                    .thenReturn(Optional.of(pendiente));
+
+            assertEnmascarado(service.obtenerTurnoNegocio(pendiente.getId()));
+        }
+
+        @Test
+        void turnosPropiosDelEmpleadoEnmascaranElPendiente() {
+            autenticar(sofia);
+            when(turnoRepository.findDeEmpleadoEntreFechas(negocio.getId(), sofia.getId(), HOY, HOY.plusDays(14)))
+                    .thenReturn(List.of(pendiente));
+
+            assertEnmascarado(service.listarTurnosPropios(null, null, null).get(0));
+        }
+
+        @Test
+        void detalleDeTurnoPropioDelEmpleadoEnmascaraElPendiente() {
+            autenticar(sofia);
+            when(turnoRepository.findConDetalleByIdAndNegocioId(pendiente.getId(), negocio.getId()))
+                    .thenReturn(Optional.of(pendiente));
+
+            assertEnmascarado(service.obtenerTurnoPropio(pendiente.getId()));
+        }
+
+        @Test
+        void reasignarUnPendienteDevuelveElClienteEnmascarado() {
+            autenticar(admin);
+            when(turnoRepository.bloquearDeNegocio(pendiente.getId(), negocio.getId())).thenReturn(Optional.of(pendiente));
+            stubEmpleadoHabilitado(camila);
+            when(agendaService.buscarSlotDisponible(negocio.getId(), servicio.getId(), camila.getId(), MANIANA,
+                    LocalTime.of(10, 0))).thenReturn(Optional.of(slot(camila, "10:00", "11:00")));
+
+            assertEnmascarado(service.reasignarEmpleado(pendiente.getId(),
+                    new ReasignacionEmpleadoRequest(camila.getId())));
+        }
+
+        @Test
+        void elClienteTitularVeSusDatosCompletosEnSuPendiente() {
+            autenticarCliente();
+            when(turnoRepository.findConDetalleByIdAndClienteId(pendiente.getId(), cliente.getId()))
+                    .thenReturn(Optional.of(pendiente));
+            when(turnoRepository.findDeCliente(cliente.getId())).thenReturn(List.of(pendiente));
+
+            TurnoResponse detalle = service.obtenerMiTurno(pendiente.getId());
+            TurnoResponse enLista = service.listarMisTurnos().get(0);
+
+            for (TurnoResponse r : List.of(detalle, enLista)) {
+                assertThat(r.clienteNombre()).isEqualTo("Juan Perez");
+                assertThat(r.clienteId()).isEqualTo(cliente.getId());
+            }
+        }
+
+        @Test
+        void laReservaRecienIniciadaDevuelveAlClienteSusDatosCompletos() {
+            stubReservaBase();
+            stubEmpleadoHabilitado(sofia);
+            when(agendaService.buscarSlotDisponible(negocio.getId(), servicio.getId(), sofia.getId(), MANIANA,
+                    LocalTime.of(10, 0))).thenReturn(Optional.of(slot(sofia, "10:00", "11:00")));
+
+            TurnoResponse r = service.iniciarReserva(reserva(sofia.getId(), "10:00"));
+
+            assertThat(r.estado()).isEqualTo(EstadoTurno.PENDIENTE_PAGO);
+            assertThat(r.clienteNombre()).isEqualTo("Juan Perez");
+            assertThat(r.clienteId()).isEqualTo(cliente.getId());
+        }
+
+        @Test
+        void vistaSeDerivaDelRolYEsFailClosedSinPrincipal() {
+            when(authContext.usuarioActualOpcional()).thenReturn(Optional.empty());
+            assertThat(service.vistaActual()).isEqualTo(TurnoMapper.Vista.NEGOCIO);
+
+            autenticar(admin);
+            assertThat(service.vistaActual()).isEqualTo(TurnoMapper.Vista.NEGOCIO);
+
+            autenticar(sofia);
+            assertThat(service.vistaActual()).isEqualTo(TurnoMapper.Vista.NEGOCIO);
+
+            autenticarCliente();
+            assertThat(service.vistaActual()).isEqualTo(TurnoMapper.Vista.TITULAR);
+        }
+
+        @Test
+        void unOwnerNoRecibeLaVistaDelTitular() {
+            when(authContext.usuarioActualOpcional()).thenReturn(Optional.of(
+                    new UsuarioAutenticado(UUID.randomUUID(), "owner@milo.test", RolSistema.OWNER, null)));
+
+            assertThat(service.vistaActual()).isEqualTo(TurnoMapper.Vista.NEGOCIO);
         }
     }
 }
