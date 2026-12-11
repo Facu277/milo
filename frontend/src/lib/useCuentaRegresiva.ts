@@ -3,7 +3,7 @@ import { msRestantesBloqueo } from './reglas';
 import { useAhora } from './reloj';
 
 /**
- * Tiempo restante del bloqueo de 15 minutos, recalculado cada segundo desde
+ * Tiempo restante del bloqueo de 10 minutos, recalculado cada segundo desde
  * {@code bloqueoExpiraEn} (servidor). Llama a {@code onExpirar} una sola vez al llegar a 0.
  */
 export function useCuentaRegresiva(bloqueoExpiraEn: string | null | undefined, desfaseMs: number, onExpirar?: () => void) {

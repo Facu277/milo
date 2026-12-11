@@ -54,7 +54,7 @@ function useInvalidarTurnos() {
   };
 }
 
-/** Inicia el checkout (PENDIENTE_PAGO + bloqueo de 15 min). */
+/** Inicia el checkout (PENDIENTE_PAGO + bloqueo de 10 min). */
 export function useReservar() {
   const invalidar = useInvalidarTurnos();
   return useMutation({
@@ -86,6 +86,19 @@ export function useCancelarTurno(turnoId: string) {
   return useMutation({
     mutationFn: async (aceptoNoReembolso: boolean) =>
       (await api.post<Turno>(`${BASE}/${turnoId}/cancelar`, { aceptoNoReembolso })).data,
+    onSuccess: invalidar,
+  });
+}
+
+/**
+ * "Cancelar reserva" desde el checkout, antes de pagar: el turno PENDIENTE_PAGO pasa a CANCELADO
+ * y el horario se libera al instante (sin esperar los 10 min del bloqueo). No requiere aceptar
+ * la no devolución porque no hubo pago.
+ */
+export function useCancelarCheckout(turnoId: string) {
+  const invalidar = useInvalidarTurnos();
+  return useMutation({
+    mutationFn: async () => (await api.post<Turno>(`${BASE}/${turnoId}/cancelar`)).data,
     onSuccess: invalidar,
   });
 }

@@ -30,7 +30,7 @@ Objetivo: que la SPA de Milo se pueda usar con teclado y con lector de pantalla,
 | Hook `useNavegacionRoving` (un tab stop por grupo, flechas con vuelta, Home/End, opciones deshabilitadas, orientación horizontal) | `src/lib/useNavegacionRoving.test.tsx` |
 | Portal: grupos Servicio / Prestador / Día / Horario con flechas; foco en el aviso al volver de un checkout vencido | `src/features/publico/ReservarPage.test.tsx` |
 | Checkout: pestañas con flechas, Home/End y salto de "Transferencia" deshabilitada (409) | `src/features/checkout/CheckoutPage.test.tsx` |
-| Contador: aviso inicial "Tenés 15 minutos…", umbrales de 5 y 1 minuto, vencimiento | `src/components/ui/CuentaRegresiva.test.tsx` |
+| Contador: aviso inicial "Tenés 10 minutos…", umbrales de 5 y 1 minuto, vencimiento | `src/components/ui/CuentaRegresiva.test.tsx` |
 | Confirmaciones: eliminar franja (admin y empleado), desactivar servicio, desactivar integrante | `src/features/admin/*.test.tsx`, `src/features/empleado/EmpleadoDisponibilidadPage.test.tsx` |
 | Link a la Política de Privacidad en pestaña nueva (aviso + `rel`) | `src/features/auth/RegistroClientePage.test.tsx` |
 | `Stepper` de la reserva ("Paso N de 4", `aria-current="step"`, completados y paso actual en texto para lectores) | `src/components/ui/Stepper.test.tsx` |
@@ -38,7 +38,7 @@ Objetivo: que la SPA de Milo se pueda usar con teclado y con lector de pantalla,
 | `PageHeader` (un único `H1` con instrucción asociada) | `src/components/ui/PageHeader.test.tsx` |
 | Layout: landmarks, botón "Menú" del admin (`aria-expanded`, `Escape` cierra y devuelve el foco) | `src/components/layout/AppLayout.test.tsx` |
 
-Además de axe, los tests verifican comportamientos que axe no ve: foco en el primer campo inválido, `aria-describedby` con el mensaje de error, foco que vuelve al disparador al cerrar un diálogo, foco en el título tras confirmar el pago y la región `aria-live` del contador de 15 minutos.
+Además de axe, los tests verifican comportamientos que axe no ve: foco en el primer campo inválido, `aria-describedby` con el mensaje de error, foco que vuelve al disparador al cerrar un diálogo, foco en el título tras confirmar el pago y la región `aria-live` del contador de 10 minutos.
 
 ### Contraste en navegador real
 jsdom no calcula estilos ni layout, así que en `npm run test` axe **no puede evaluar** `color-contrast` (la regla está desactivada en `src/test/axe.ts`). El contraste se audita aparte en un **Chrome headless real** con `npm run a11y:contraste` (`frontend/scripts/contraste-navegador.mjs`): sin dependencias nuevas, habla el Chrome DevTools Protocol con el `WebSocket` nativo de Node, inyecta el `axe-core` del proyecto, entra con el selector de rol demo y recorre las pantallas de cada rol. Resultados en §2.6.
@@ -50,7 +50,7 @@ npx vite preview --port 5173 --strictPort                   # 5173: origen permi
 npm run a11y:contraste -- --app http://localhost:5173       # --chrome <ruta> si no lo encuentra
 ```
 
-El script inicia un checkout con la cuenta demo de cliente: deja un turno `PENDIENTE_PAGO` que el scheduler libera a los 15 minutos.
+El script inicia un checkout con la cuenta demo de cliente: deja un turno `PENDIENTE_PAGO` que el scheduler libera a los 10 minutos.
 
 ### Limitaciones de la auditoría automática
 * **Contraste:** solo en el navegador real (ver arriba), sobre el estado en reposo de cada pantalla a 1280×900 (en el rediseño también se corrió a 375 px, §2.8); no cubre `:hover` ni el contorno de foco (se verifica a mano, §3 paso 9).
@@ -69,7 +69,7 @@ El script inicia un checkout con la cuenta demo de cliente: deja un turno `PENDI
 
 ### 2.2 Roles, nombres y regiones vivas
 * **Checkout:** las pestañas *Mercado Pago / Transferencia* ahora tienen `id` y `aria-controls`, y el panel `role="tabpanel"` está rotulado por su pestaña (`aria-labelledby`). `role="tabpanel"` no está permitido sobre `<form>`: el formulario de transferencia quedó envuelto en un `<div role="tabpanel">`.
-* **Contador de 15 minutos:** el `role="timer"` no se anuncia solo. Se agregó una región `aria-live="assertive"` que avisa únicamente al cruzar los umbrales de **5 minutos** y **1 minuto** (no interrumpe cada segundo).
+* **Contador de 10 minutos:** el `role="timer"` no se anuncia solo. Se agregó una región `aria-live="assertive"` que avisa únicamente al cruzar los umbrales de **5 minutos** y **1 minuto** (no interrumpe cada segundo).
 * **Selector de día (portal y reprogramación):** el nombre accesible ("lunes, 14 de diciembre de 2026") no contenía el texto visible ("Hoy", "Lun 14/12"), lo que rompe el control por voz (WCAG 2.5.3 *Label in Name*). Ahora es "Hoy, jueves 11 de diciembre de 2026".
 * **Bandeja de emails:** el resultado de "Simular disparo recordatorio 48 hs" se escribe en una región `role="status"` que existe desde el inicio (si la región se inserta junto con el texto, NVDA puede no anunciarlo). La paginación ("Página X de Y") es `aria-live="polite"`.
 * **Agendas:** los títulos de cada día eran `<h3>` directamente bajo el `<h1>` (salto de nivel, regla `heading-order`); ahora son `<h2>`.
@@ -165,9 +165,9 @@ Cambio de estilos y layout; la lógica de foco, diálogos, roving tabindex y anu
 
 ### 2.7 Tiempo límite del checkout y WCAG 2.2.1 (*Timing Adjustable*)
 
-* **Política:** el bloqueo de **15 minutos** es una regla de negocio (CLAUDE.md §5, docs/02) y **no se extiende ni se desactiva**. Encaja en la excepción **"esencial"** de WCAG 2.2.1: el horario es un recurso escaso que se retiene en exclusiva para un cliente mientras paga; permitir extenderlo sin límite bloquearía el turno para el resto de los clientes y habilitaría el acaparamiento de agendas (por eso además existe el límite de reservas pendientes por cliente). Es el mismo criterio que la excepción de WCAG para reservas de entradas o asientos con tiempo de retención.
+* **Política:** el bloqueo de **10 minutos** es una regla de negocio (CLAUDE.md §5, docs/02) y **no se extiende ni se desactiva**. Encaja en la excepción **"esencial"** de WCAG 2.2.1: el horario es un recurso escaso que se retiene en exclusiva para un cliente mientras paga; permitir extenderlo sin límite bloquearía el turno para el resto de los clientes y habilitaría el acaparamiento de agendas (por eso además existe el límite de reservas pendientes por cliente). Es el mismo criterio que la excepción de WCAG para reservas de entradas o asientos con tiempo de retención.
 * **Mitigaciones implementadas:**
-  * El límite se **informa antes** de empezar ("Al continuar, el horario queda reservado por 15 minutos…" en *Tu reserva*) y **al empezar**: una región `aria-live="polite"` anuncia "Tenés 15 minutos para completar el pago. Te avisamos cuando queden 5 minutos y 1 minuto." Se llena 500 ms después de montarse (si el texto llega junto con la región, NVDA no lo anuncia) y no cambia con el contador.
+  * El límite se **informa antes** de empezar ("Al continuar, el horario queda reservado por 10 minutos…" en *Tu reserva*) y **al empezar**: una región `aria-live="polite"` anuncia "Tenés 10 minutos para completar el pago. Te avisamos cuando queden 5 minutos y 1 minuto." Se llena 500 ms después de montarse (si el texto llega junto con la región, NVDA no lo anuncia) y no cambia con el contador.
   * Avisos `aria-live="assertive"` al cruzar **5 minutos** y **1 minuto**, y "Se venció el tiempo para pagar." al llegar a 00:00. El tiempo se calcula siempre desde `bloqueoExpiraEn` del backend.
   * Al **vencer**, se vuelve al selector del mismo negocio con el mismo servicio y día ya elegidos; el aviso "Se venció el tiempo para pagar" es `role="alert"` y **recibe el foco**. Si el backend informa el vencimiento (422 `BLOQUEO_EXPIRADO` o turno cancelado por `SISTEMA_EXPIRACION`), la vista de vencido enfoca el aviso y ofrece "Elegir un horario nuevo en {negocio}".
 * **Por qué no se ofrece "reintentar el mismo horario":** hoy el backend no lo permite de forma confiable. La disponibilidad ya muestra libre un slot con el bloqueo vencido, pero el índice único `uk_turnos_slot_activo` rechaza una nueva reserva del mismo empleado/fecha/hora (409) hasta que `LiberacionBloqueosScheduler` (cada 60 s) cancela el turno vencido. Queda reportado al backend; mientras tanto la UI solo ofrece volver al selector con el servicio y el día ya elegidos.
@@ -203,7 +203,7 @@ Cambio de estilos y layout; la lógica de foco, diálogos, roving tabindex y anu
    * [ ] Al cambiar de día con flechas, los horarios se actualizan y el foco sigue en el día.
    * [ ] El grupo "Pasos de la reserva" anuncia "Paso N de 4" y el paso actual como "paso actual"; los anteriores, "(completado)".
 4. **Checkout**
-   * [ ] Al entrar, NVDA anuncia (sin interrumpir el título) "Tenés 15 minutos para completar el pago. Te avisamos cuando queden 5 minutos y 1 minuto."
+   * [ ] Al entrar, NVDA anuncia (sin interrumpir el título) "Tenés 10 minutos para completar el pago. Te avisamos cuando queden 5 minutos y 1 minuto."
    * [ ] Las pestañas se anuncian "Mercado Pago, pestaña, seleccionada, 1 de 2". Son un solo `Tab`; `←`/`→` cambian de pestaña (con vuelta) y muestran el panel; `Inicio`/`Fin` también.
    * [ ] En un negocio sin CBU/alias: "Transferencia" se anuncia "no disponible", las flechas la saltean y el foco no se pierde.
    * [ ] El contador se puede leer; al bajar de 5:00 y de 1:00 NVDA anuncia el aviso sin que el usuario haga nada.

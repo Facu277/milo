@@ -37,7 +37,7 @@ Este archivo define el contexto maestro, la arquitectura tecnológica, las regla
 
 **ESTRICTAMENTE OBLIGATORIO:**
 1. **NO iniciar ni generar código del Frontend (`frontend/`)** hasta que el Backend (`backend/`) esté completamente implementado, compilando sin errores y con **toda la suite de tests unitarios (JUnit 5 + Mockito) ejecutada y aprobada al 100%** mediante `mvn test`.
-2. Cada servicio de negocio (`AuthService`, `OwnerService`, `NegocioService`, `ServicioService`, `EmpleadoService`, `AgendaService`, `CarteraClienteService`, `TurnoService`, `PagoSimuladoService`, `CancelacionService`, `NotificacionSimuladaService`, `MetricasAdminService`, `PrivacidadArcoService`) debe contar con sus pruebas unitarias en `src/test/java/...` cubriendo casos felices, excepciones de negocio y reglas de borde (bloqueo de 15 min, regla de 48 hs, reembolso por emergencia del empleado, aislamiento multi-tenant).
+2. Cada servicio de negocio (`AuthService`, `OwnerService`, `NegocioService`, `ServicioService`, `EmpleadoService`, `AgendaService`, `CarteraClienteService`, `TurnoService`, `PagoSimuladoService`, `CancelacionService`, `NotificacionSimuladaService`, `MetricasAdminService`, `PrivacidadArcoService`) debe contar con sus pruebas unitarias en `src/test/java/...` cubriendo casos felices, excepciones de negocio y reglas de borde (bloqueo de 10 min, regla de 48 hs, reembolso por emergencia del empleado, aislamiento multi-tenant).
 
 ---
 
@@ -77,7 +77,7 @@ Milo/                         # Raíz del repositorio git
 * **Separación de Servicios:** `PagoSimuladoService` gestiona la acreditación (`PENDIENTE_PAGO → CONFIRMADO`); `CancelacionService` gestiona reprogramaciones, cancelaciones, regla de 48 hs y reembolsos.
 * **Sin Estado `Pendiente a Confirmar`:** Una vez acreditado el pago (Mercado Pago simulado o comprobante de transferencia), el turno pasa directamente de `PENDIENTE_PAGO` a `CONFIRMADO`.
 * **Estados Válidos del Turno:** `PENDIENTE_PAGO`, `CONFIRMADO`, `EN_CURSO`, `FINALIZADO`, `REPROGRAMADO`, `CANCELADO`.
-* **Bloqueo Temporal:** Al iniciar checkout se bloquea el slot por `15 minutos` (`bloqueo_expira_en`). Un scheduler (`@Scheduled`) libera automáticamente los turnos vencidos no abonados.
+* **Bloqueo Temporal:** Al iniciar checkout se bloquea el slot por `10 minutos` (`bloqueo_expira_en`). Un scheduler (`@Scheduled`) libera automáticamente los turnos vencidos no abonados.
 * **Horas en consultas JPQL:** no bindear parámetros `LocalTime` en JPQL/SQL. Con la JVM en UTC (contenedores) y `hibernate.jdbc.time_zone` en Argentina, Hibernate los corre 3 hs. Comparar horas en Java con los valores leídos de la entidad (ver `ServidorEnUtcIT`).
 * **Regla de Duración Dual:** Si `negocio.duracionDefinidaPorAdmin == true`, se usa `servicio.duracionMinutos`; si es `false`, se usa `agendaEmpleado.duracionPersonalizadaMinutos`.
 * **Identidad Visual (Tailwind / CSS):**
@@ -109,7 +109,7 @@ cd frontend && npm install && npm run dev
 
 Consultar siempre los documentos en `docs/` antes de implementar cada módulo:
 * `docs/01_especificacion_negocio_y_roles.md`: Roles (`OWNER`, `ADMIN`, `EMPLEADO`, `CLIENTE`), permisos y KPIs.
-* `docs/02_modelo_datos_y_flujo_turnos.md`: Esquema relacional PostgreSQL, bloqueo de 15 min y máquina de estados.
+* `docs/02_modelo_datos_y_flujo_turnos.md`: Esquema relacional PostgreSQL, bloqueo de 10 min y máquina de estados.
 * `docs/03_pagos_cancelaciones_y_notificaciones.md`: Pagos simulados, política de 48 hs y bandeja de emails simulados.
 * `docs/04_marco_legal_argentina_ley_25326.md`: Consentimiento expreso, derechos ARCO y cláusula AAIP.
 * `docs/05_datos_ficticios_y_simulacion_mvp.md`: Seed de datos ficticios (Flyway en `db/seed-dev`, solo perfiles dev/test; producción corre con `SPRING_PROFILES_ACTIVE=prod` sin seed) y casos de prueba.

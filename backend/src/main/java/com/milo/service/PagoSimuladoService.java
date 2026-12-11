@@ -78,7 +78,7 @@ public class PagoSimuladoService {
      *
      * @throws RecursoNoEncontradoException (404) turno inexistente o de otro cliente
      * @throws ReglaNegocioException        (422) turno no pendiente de pago o negocio deshabilitado
-     * @throws BloqueoExpiradoException     (422) bloqueo de 15 min vencido
+     * @throws BloqueoExpiradoException     (422) bloqueo de 10 min vencido
      */
     @Transactional
     public PagoResponse pagarConMercadoPago(PagoMercadoPagoRequest request) {
@@ -125,7 +125,7 @@ public class PagoSimuladoService {
      *
      * @throws RecursoNoEncontradoException (404) turno inexistente o de otro cliente
      * @throws ReglaNegocioException        (422) turno no pendiente de pago o negocio deshabilitado
-     * @throws BloqueoExpiradoException     (422) bloqueo de 15 min vencido
+     * @throws BloqueoExpiradoException     (422) bloqueo de 10 min vencido
      * @throws ConflictoException           (409, {@value #CODIGO_TRANSFERENCIA_NO_DISPONIBLE}) el
      *                                      negocio no tiene CBU ni alias: solo puede cobrar con
      *                                      Mercado Pago

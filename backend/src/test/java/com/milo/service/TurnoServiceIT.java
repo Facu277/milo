@@ -31,7 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Flujo del motor de turnos contra PostgreSQL: lo que se PERSISTE al reservar (fecha, hora,
- * bloqueo de 15 min respecto del reloj de la base), la liberación de vencidos y el rechazo del
+ * bloqueo de 10 min respecto del reloj de la base), la liberación de vencidos y el rechazo del
  * pago con el bloqueo expirado.
  */
 @Transactional
@@ -60,7 +60,7 @@ class TurnoServiceIT extends IntegracionTestBase {
     }
 
     @Test
-    void laReservaPersisteFechaHoraYBloqueoDe15MinutosSinCorrimientoHorario() {
+    void laReservaPersisteFechaHoraYBloqueoDe10MinutosSinCorrimientoHorario() {
         TurnoResponse reserva = turnoService.iniciarReserva(
                 new ReservaRequest(NEGOCIO_BELGRANO, SRV_LIMPIEZA_FACIAL, SOFIA_EMPLEADO, miercoles, LocalTime.of(9, 0)));
 
@@ -75,9 +75,9 @@ class TurnoServiceIT extends IntegracionTestBase {
         assertThat(fila.get("estado")).isEqualTo("PENDIENTE_PAGO");
         assertThat(fila.get("metodo_pago")).isNull();
         assertThat(fila.get("lugar")).isEqualTo("Av. Cabildo 2140, Piso 2, CABA, Argentina");
-        // now() de PostgreSQL es el inicio de la transacción del test: 15 min con margen.
+        // now() de PostgreSQL es el inicio de la transacción del test: 10 min con margen.
         double segundos = ((Number) fila.get("segundos_restantes")).doubleValue();
-        assertThat(segundos).isBetween(14 * 60.0, 15 * 60.0 + 30);
+        assertThat(segundos).isBetween(9 * 60.0, 10 * 60.0 + 30);
     }
 
     @Test

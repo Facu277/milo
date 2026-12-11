@@ -31,7 +31,8 @@ export function ReservarPage() {
   const negocio = useNegocioPublico(negocioId);
   const servicios = useServiciosPublicos(negocioId);
   const reservar = useReservar();
-  const aviso = (location.state as { aviso?: string } | null)?.aviso;
+  const estadoNavegacion = location.state as { aviso?: string; tituloAviso?: string; tipoAviso?: 'advertencia' | 'info' } | null;
+  const aviso = estadoNavegacion?.aviso;
 
   const servicioId = params.get('servicio');
   const empleadoId = params.get('empleado') ?? CUALQUIERA;
@@ -104,7 +105,7 @@ export function ReservarPage() {
     <div className="space-y-6">
       {aviso && (
         <div ref={avisoRef} tabIndex={-1} className="rounded-control focus:outline-none focus-visible:ring-4 focus-visible:ring-secondary-strong">
-          <Alert tipo="advertencia" titulo="Se venció el tiempo para pagar">
+          <Alert tipo={estadoNavegacion?.tipoAviso ?? 'advertencia'} titulo={estadoNavegacion?.tituloAviso ?? 'Se venció el tiempo para pagar'}>
             {aviso}
           </Alert>
         </div>
@@ -242,7 +243,7 @@ export function ReservarPage() {
               </div>
             </dl>
             <p className="mt-4 rounded-control bg-warning-suave p-3 text-sm text-primary">
-              Al continuar, el horario queda reservado por <strong>15 minutos</strong> mientras pagás. Podés reprogramar sin costo hasta 48 hs antes; si cancelás, no se devuelve el dinero.
+              Al continuar, el horario queda reservado por <strong>10 minutos</strong> mientras pagás. Podés reprogramar sin costo hasta 48 hs antes; si cancelás, no se devuelve el dinero.
             </p>
             {errorReserva && (
               <div className="mt-4 space-y-3">

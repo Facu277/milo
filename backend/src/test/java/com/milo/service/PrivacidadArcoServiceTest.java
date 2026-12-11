@@ -113,7 +113,7 @@ class PrivacidadArcoServiceTest {
     @Mock private PasswordEncoder passwordEncoder;
     @Mock private AuthContext authContext;
 
-    private final ReservaProperties props = new ReservaProperties(15, 48, 3);
+    private final ReservaProperties props = new ReservaProperties(10, 48, 3);
     private PrivacidadArcoService service;
 
     private Negocio negocio;

@@ -17,7 +17,7 @@ import org.springframework.validation.annotation.Validated;
 @Validated
 @ConfigurationProperties(prefix = "milo.reserva")
 public record ReservaProperties(
-        @DefaultValue("15") @Positive int bloqueoMinutos,
+        @DefaultValue("10") @Positive int bloqueoMinutos,
         @DefaultValue("48") @Positive int politicaReprogramacionHoras,
         @DefaultValue("3") @Positive int maxPendientesPorCliente) {
 

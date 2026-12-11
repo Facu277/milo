@@ -7,7 +7,7 @@ Todos los montos se expresan y procesan en **Pesos Argentinos (`ARS $`)**. El ba
 1. **Pasarela Online — Mercado Pago (Simulado):**
    * `POST /api/v1/pagos/mercadopago/simular`
    * Recibe `turnoId` y `resultado` (`APROBADO` / `RECHAZADO`).
-   * Si es `APROBADO` y el bloqueo de 15 minutos sigue vigente, actualiza el turno a `CONFIRMADO` y dispara el email de confirmación.
+   * Si es `APROBADO` y el bloqueo de 10 minutos sigue vigente, actualiza el turno a `CONFIRMADO` y dispara el email de confirmación.
 2. **Transferencia Bancaria con Comprobante:**
    * **Datos para transferir:** `GET /api/v1/pagos/transferencia/datos/{turnoId}` (rol `CLIENTE`, titular del turno). Solo lectura: no cambia el turno ni extiende el bloqueo.
      * El portal público (`NegocioPublicoResponse`) **no** expone CBU ni alias, porque el CBU de un titular persona física puede ser un dato personal (Ley 25.326). Estos datos se entregan solo al cliente que tiene un checkout abierto en ese negocio.
@@ -20,7 +20,7 @@ Todos los montos se expresan y procesan en **Pesos Argentinos (`ARS $`)**. El ba
          "cbu": "0000003100045892104412",
          "cbuAlias": "ESTETICA.BELGRANO.MP",
          "montoArs": 28500.00,
-         "bloqueoExpiraEn": "2026-12-11T10:15:00-03:00"
+         "bloqueoExpiraEn": "2026-12-11T10:10:00-03:00"
        }
        ```
        `cbu` o `cbuAlias` pueden venir en `null` si el negocio informó solo uno de los dos. `codigoReserva` sirve como referencia para el concepto de la transferencia y `bloqueoExpiraEn` marca el límite para subir el comprobante.
@@ -32,13 +32,13 @@ Todos los montos se expresan y procesan en **Pesos Argentinos (`ARS $`)**. El ba
        | `403` | `ACCESO_DENEGADO` | Rol distinto de `CLIENTE`. |
        | `404` | `RECURSO_NO_ENCONTRADO` | El turno no existe o es de otro cliente. |
        | `422` | `TURNO_NO_PENDIENTE_PAGO` | El turno no está en `PENDIENTE_PAGO`. |
-       | `422` | `BLOQUEO_EXPIRADO` | Venció el bloqueo de 15 minutos. |
+       | `422` | `BLOQUEO_EXPIRADO` | Venció el bloqueo de 10 minutos. |
        | `422` | `NEGOCIO_NO_DISPONIBLE` | El negocio está `DESHABILITADO`. |
        | `409` | `TRANSFERENCIA_NO_DISPONIBLE` | El negocio no tiene CBU ni alias. La UI ofrece solo Mercado Pago. |
 
        En el seed, el Centro Kinésico Integral no tiene CBU ni alias (además está `DESHABILITADO`).
    * **Comprobante:** `POST /api/v1/pagos/transferencia/comprobante`
-   * Recibe `turnoId` y metadatos/archivo simulado del comprobante (`comprobante.pdf` / `.jpg`) antes de vencer los 15 minutos.
+   * Recibe `turnoId` y metadatos/archivo simulado del comprobante (`comprobante.pdf` / `.jpg`) antes de vencer los 10 minutos.
    * Si el negocio no tiene CBU ni alias responde `409 TRANSFERENCIA_NO_DISPONIBLE` y el turno sigue `PENDIENTE_PAGO`.
    * Actualiza el turno a `CONFIRMADO` y lo deja disponible para auditoría contable del Admin.
 
@@ -49,6 +49,7 @@ Todos los montos se expresan y procesan en **Pesos Argentinos (`ARS $`)**. El ba
 | Escenario | Regla Operativa | Impacto Económico (`ARS $`) |
 | :--- | :--- | :--- |
 | **Reprogramación por el Cliente (`≥ 48 hs` antes)** | Permitida desde su panel o desde el botón del email recordatorio de 48 hs. Puede elegir cualquier otro slot libre del mismo servicio. | **Sin costo adicional.** Se traslada el 100% del pago al nuevo turno. |
+| **Cancelación del Checkout antes de Pagar (`PENDIENTE_PAGO`)** | En la pantalla de pago, botón **"Cancelar reserva"** con un diálogo de confirmación. `POST /api/v1/clientes/me/turnos/{turnoId}/cancelar` sin cuerpo (no exige `aceptoNoReembolso`). | **No hubo pago, no hay nada que devolver.** El turno pasa a `CANCELADO` (`canceladoPor = CLIENTE`) y el horario se libera al instante. Si el cliente solo abandona la pantalla, el horario sigue reservado hasta que venzan los 10 minutos. |
 | **Cancelación Definitiva por el Cliente (cualquier momento)** | El cliente elige cancelar sin reprogramar. Se despliega un modal con **advertencia explícita de no devolución** antes de confirmar. | **Sin devolución de dinero.** El negocio retiene el 100% abonado en concepto de reserva de agenda. |
 | **Cancelación Tardía (`< 48 hs`) o Ausencia (`No-Show`)** | A menos de 48 horas del inicio del turno se bloquea la opción de reprogramación gratuita. | **Sin devolución de dinero.** El negocio conserva el 100% del importe. |
 | **Cancelación por Emergencia / Imprevisto del Empleado** | El empleado cancela indicando motivo obligatorio. Se envía email inmediato al cliente con botones para **Reprogramar** o **Cancelar con Reembolso**. | Si reprograma: **sin costo**. Si elige cancelar: **Reembolso del 100%** del dinero al cliente (`reembolsado = true`). |

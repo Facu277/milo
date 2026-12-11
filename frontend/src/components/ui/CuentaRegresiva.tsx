@@ -9,7 +9,7 @@ import { useCuentaRegresiva } from '../../lib/useCuentaRegresiva';
  */
 export const DEMORA_AVISO_INICIAL_MS = 500;
 
-/** Contador del checkout (15:00 → 00:00) en color de advertencia. */
+/** Contador del checkout (10:00 → 00:00) en color de advertencia. */
 export function CuentaRegresiva({
   bloqueoExpiraEn,
   desfaseMs = 0,
@@ -53,7 +53,7 @@ export function CuentaRegresiva({
           {texto}
         </p>
         <p className="text-sm font-medium">Si no completás el pago antes de que llegue a 00:00, el horario se libera.</p>
-        {/* WCAG 2.2.1: el límite de 15 minutos se anuncia al empezar (polite, no interrumpe el título). */}
+        {/* WCAG 2.2.1: el límite de 10 minutos se anuncia al empezar (polite, no interrumpe el título). */}
         <p className="sr-only" aria-live="polite" aria-atomic="true" data-testid="aviso-inicio">
           {avisoInicio}
         </p>

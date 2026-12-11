@@ -35,7 +35,7 @@ public final class TurnoMapper {
      * {@code clienteId} también se oculta porque permitiría correlacionar al cliente con su
      * cartera o con otros checkouts. El {@link TurnoResponse} nunca lleva email ni teléfono.
      * El enmascarado se mantiene cuando el checkout termina {@code CANCELADO} sin pago: si no,
-     * bastaría esperar la expiración de 15 min para leer el nombre en la agenda. Invariante en
+     * bastaría esperar la expiración de 10 min para leer el nombre en la agenda. Invariante en
      * que se apoya: {@code metodoPago} solo se completa al acreditarse el pago o en el alta manual
      * confirmada del ADMIN (ver {@code TurnoRepository}).
      */

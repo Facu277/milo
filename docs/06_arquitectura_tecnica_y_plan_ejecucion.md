@@ -50,7 +50,7 @@ com.milo
 │   ├── NotificacionSimuladaService.java
 │   ├── MetricasAdminService.java
 │   └── PrivacidadArcoService.java
-├── scheduler/       # LiberacionBloqueosScheduler (cada 60 s, bloqueos de 15 min) y Recordatorio48HsScheduler (cada hora, ventana 48-49 h)
+├── scheduler/       # LiberacionBloqueosScheduler (cada 60 s, bloqueos de 10 min) y Recordatorio48HsScheduler (cada hora, ventana 48-49 h)
 ├── controller/      # REST Controllers (/api/v1/...)
 └── exception/       # GlobalExceptionHandler (@RestControllerAdvice) y excepciones de dominio
 ```
@@ -67,19 +67,19 @@ com.milo
 1. Seguridad JWT y control de acceso por rol (`OWNER`, `ADMIN`, `EMPLEADO`, `CLIENTE`).
 2. Gestión de Owner (métricas globales + habilitar/deshabilitar negocios).
 3. Gestión de Negocio, Servicios (regla de duración dual) y Agendas de Empleados.
-4. Motor de Turnos con bloqueo temporal de 15 minutos, simulación de pagos (Mercado Pago y Transferencia), política de 48 horas y bandeja de emails simulados.
+4. Motor de Turnos con bloqueo temporal de 10 minutos, simulación de pagos (Mercado Pago y Transferencia), política de 48 horas y bandeja de emails simulados.
 5. Endpoints de Derechos ARCO (Ley 25.326).
 
 ### Paso 3: Suite de Testing Unitario con JUnit 5 y Mockito (GATE OBLIGATORIO)
 Antes de tocar el frontend, escribir y ejecutar `mvn clean test` verificando todos estos escenarios con `@ExtendWith(MockitoExtension.class)`:
 * `TurnoServiceTest`:
-  * Creación exitosa de reserva con bloqueo temporal de 15 minutos.
+  * Creación exitosa de reserva con bloqueo temporal de 10 minutos.
   * Rechazo por superposición de horario (`SlotNoDisponibleException`).
   * Cálculo correcto de `horaFin` cuando `duracionDefinidaPorAdmin = true` vs. `false`.
   * Liberación automática de turnos vencidos (`bloqueoExpiraEn < now()`).
 * `PagoSimuladoServiceTest`:
   * Aprobación vía Mercado Pago pasa turno directamente a `CONFIRMADO` y dispara email de confirmación.
-  * Rechazo si el bloqueo de 15 minutos expiró.
+  * Rechazo si el bloqueo de 10 minutos expiró.
   * Carga de comprobante de transferencia confirma el turno.
 * `CancelacionServiceTest`:
   * Reprogramación por cliente con `≥ 48 hs` mantiene pago sin costo.
@@ -95,6 +95,6 @@ Antes de tocar el frontend, escribir y ejecutar `mvn clean test` verificando tod
 ### Paso 4: Frontend en React 19.3.0 (Último Paso)
 Solo una vez que `mvn clean test` pase al 100%, construir la SPA en `frontend/` con:
 1. Selector rápido de rol demo en pantalla de login (para probar Owner, Admin, Empleado y Cliente en un clic).
-2. Portal público de reservas + checkout simulado con contador de 15:00 minutos.
+2. Portal público de reservas + checkout simulado con contador de 10:00 minutos.
 3. Paneles diferenciados por rol (`OwnerDashboard`, `AdminDashboard`, `EmpleadoAgenda`, `ClienteMisTurnos`).
 4. Visor interactivo de **Bandeja de Emails Simulados** (donde se pueden clicar los botones de *Reprogramar* y *Cancelar* del correo de 48 hs).

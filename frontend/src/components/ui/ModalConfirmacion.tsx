@@ -19,6 +19,7 @@ export function ModalConfirmacion({
   cargando = false,
   error,
   tono = 'peligro',
+  textoCerrar = 'Cancelar',
 }: {
   abierto: boolean;
   titulo: string;
@@ -29,6 +30,8 @@ export function ModalConfirmacion({
   cargando?: boolean;
   error?: unknown;
   tono?: 'normal' | 'peligro';
+  /** Texto del botón seguro; conviene cambiarlo cuando la acción misma es "cancelar algo". */
+  textoCerrar?: string;
 }) {
   return (
     <Modal
@@ -39,7 +42,7 @@ export function ModalConfirmacion({
       pie={
         <>
           <Button variante="secundario" onClick={onCerrar}>
-            Cancelar
+            {textoCerrar}
           </Button>
           <Button variante={tono === 'peligro' ? 'peligro' : 'primario'} cargando={cargando} onClick={onConfirmar}>
             {textoConfirmar}
