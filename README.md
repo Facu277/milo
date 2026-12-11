@@ -9,7 +9,7 @@ Milo/
 ├── CLAUDE.md        # Contexto maestro y reglas del proyecto
 ├── docs/            # Especificación funcional y técnica (01–06)
 ├── backend/         # Fase 1: Spring Boot 4.2 + Java 21 + PostgreSQL 19
-└── frontend/        # Fase 2: React 19.3 + Vite + Tailwind (bloqueado hasta aprobar backend)
+└── frontend/        # Fase 2: React 19.3 + Vite + Tailwind + TanStack Query
 ```
 
 ## Puesta en marcha
@@ -21,6 +21,19 @@ cd backend && mvn clean test  # suite unitaria (JUnit 5 + Mockito)
 cd backend && mvn clean verify  # + tests de integración (Testcontainers, requiere Docker) y cobertura
 cd backend && mvn spring-boot:run  # perfil dev (lo activa el pom)
 ```
+
+Frontend (SPA en http://localhost:5173):
+
+```bash
+cd backend && SERVER_PORT=8081 mvn spring-boot:run   # API en el puerto que espera el frontend
+cd frontend && cp .env.example .env.local            # VITE_API_URL=http://localhost:8081
+cd frontend && npm install && npm run dev
+cd frontend && npm run build    # tsc + vite build
+cd frontend && npm run lint
+cd frontend && npm test         # Vitest + Testing Library
+```
+
+El JWT vive solo en memoria: recargar la página pide volver a ingresar (decisión de seguridad).
 
 ### Secretos
 

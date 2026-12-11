@@ -1,0 +1,178 @@
+import { Pencil, Plus, Power, PowerOff, Trash2 } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+import { useAdminServicios, useBajaServicio, useCambiarActivoServicio, useGuardarServicio, useNegocioConfig } from '../../api/admin';
+import { aApiError } from '../../api/errors';
+import type { Servicio } from '../../api/types';
+import { Alert } from '../../components/ui/Alert';
+import { Badge } from '../../components/ui/Badge';
+import { Button } from '../../components/ui/Button';
+import { Card, PageHeader } from '../../components/ui/Card';
+import { ErrorAlert, EstadoConsulta, Vacio } from '../../components/ui/Estados';
+import { Input, Textarea } from '../../components/ui/Field';
+import { Modal } from '../../components/ui/Modal';
+import { formatARS } from '../../lib/format';
+
+export function AdminServiciosPage() {
+  const servicios = useAdminServicios();
+  const config = useNegocioConfig();
+  const cambiarActivo = useCambiarActivoServicio();
+  const baja = useBajaServicio();
+  const [editando, setEditando] = useState<Servicio | 'nuevo' | null>(null);
+  const [aDarDeBaja, setADarDeBaja] = useState<Servicio | null>(null);
+  const duracionFija = config.data?.duracionDefinidaPorAdmin ?? true;
+
+  return (
+    <div>
+      <PageHeader
+        titulo="Servicios"
+        descripcion={duracionFija ? 'La duración de cada servicio la definís vos.' : 'Duración flexible: la define cada empleado en su agenda.'}
+        acciones={
+          <Button variante="acento" onClick={() => setEditando('nuevo')} icono={<Plus className="size-4" aria-hidden />}>
+            Nuevo servicio
+          </Button>
+        }
+      />
+      <ErrorAlert error={cambiarActivo.error ?? baja.error} className="mb-4" />
+      <EstadoConsulta consulta={servicios} vacio={<Vacio titulo="Todavía no cargaste servicios." />}>
+        {(lista) => (
+          <Card className="overflow-x-auto p-0">
+            <table className="w-full min-w-[40rem] text-sm">
+              <thead className="bg-primary/5 text-left text-xs uppercase text-primary/70">
+                <tr>
+                  <th scope="col" className="px-4 py-2">Servicio</th>
+                  <th scope="col" className="text-right">Monto</th>
+                  <th scope="col" className="text-right">Duración</th>
+                  <th scope="col">Estado</th>
+                  <th scope="col" className="px-4 text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-primary/10">
+                {lista.map((s) => (
+                  <tr key={s.id}>
+                    <td className="px-4 py-3">
+                      <p className="font-medium">{s.nombre}</p>
+                      <p className="text-xs text-primary/60">{s.especializacion ?? '—'}</p>
+                    </td>
+                    <td className="text-right font-semibold tabular-nums">{formatARS(s.montoArs)}</td>
+                    <td className="text-right">{s.duracionMinutos ? `${s.duracionMinutos} min` : 'Flexible'}</td>
+                    <td>{s.activo ? <Badge tono="acento">Activo</Badge> : <Badge tono="peligro">Inactivo</Badge>}</td>
+                    <td className="px-4 py-3">
+                      <div className="flex justify-end gap-1">
+                        <Button variante="secundario" tamanio="sm" onClick={() => setEditando(s)} icono={<Pencil className="size-4" aria-hidden />}>
+                          Editar
+                        </Button>
+                        <Button
+                          variante="secundario"
+                          tamanio="sm"
+                          onClick={() => cambiarActivo.mutate({ id: s.id, activo: !s.activo })}
+                          disabled={cambiarActivo.isPending}
+                          icono={s.activo ? <PowerOff className="size-4" aria-hidden /> : <Power className="size-4" aria-hidden />}
+                        >
+                          {s.activo ? 'Desactivar' : 'Activar'}
+                        </Button>
+                        {s.activo && (
+                          <Button variante="peligro-borde" tamanio="sm" onClick={() => setADarDeBaja(s)} icono={<Trash2 className="size-4" aria-hidden />}>
+                            Baja
+                          </Button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Card>
+        )}
+      </EstadoConsulta>
+      {editando && <ServicioModal servicio={editando === 'nuevo' ? null : editando} duracionFija={duracionFija} onCerrar={() => setEditando(null)} />}
+      <Modal
+        abierto={aDarDeBaja !== null}
+        tono="peligro"
+        titulo="Dar de baja el servicio"
+        onCerrar={() => setADarDeBaja(null)}
+        pie={
+          <>
+            <Button variante="secundario" onClick={() => setADarDeBaja(null)}>
+              Cancelar
+            </Button>
+            <Button variante="peligro" cargando={baja.isPending} onClick={() => aDarDeBaja && baja.mutate(aDarDeBaja.id, { onSuccess: () => setADarDeBaja(null) })}>
+              Dar de baja
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm">
+          “{aDarDeBaja?.nombre}” deja de ofrecerse en el portal. Es una baja lógica: el historial de turnos se conserva y podés reactivarlo más adelante.
+        </p>
+      </Modal>
+    </div>
+  );
+}
+
+function ServicioModal({ servicio, duracionFija, onCerrar }: { servicio: Servicio | null; duracionFija: boolean; onCerrar: () => void }) {
+  const guardar = useGuardarServicio();
+  const [form, setForm] = useState({
+    nombre: servicio?.nombre ?? '',
+    descripcion: servicio?.descripcion ?? '',
+    especializacion: servicio?.especializacion ?? '',
+    montoArs: servicio ? String(servicio.montoArs) : '',
+    duracionMinutos: servicio?.duracionMinutos ? String(servicio.duracionMinutos) : '',
+  });
+  const e = guardar.error ? aApiError(guardar.error) : null;
+  const set = (c: keyof typeof form) => (ev: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm((f) => ({ ...f, [c]: ev.target.value }));
+
+  const submit = (ev?: FormEvent) => {
+    ev?.preventDefault();
+    guardar.mutate(
+      {
+        ...(servicio ? { id: servicio.id } : {}),
+        req: {
+          nombre: form.nombre.trim(),
+          descripcion: form.descripcion.trim() || null,
+          especializacion: form.especializacion.trim() || null,
+          montoArs: Number(form.montoArs.replace(',', '.')),
+          duracionMinutos: form.duracionMinutos ? Number(form.duracionMinutos) : null,
+        },
+      },
+      { onSuccess: onCerrar },
+    );
+  };
+
+  return (
+    <Modal
+      abierto
+      titulo={servicio ? 'Editar servicio' : 'Nuevo servicio'}
+      onCerrar={onCerrar}
+      pie={
+        <>
+          <Button variante="secundario" onClick={onCerrar}>
+            Cancelar
+          </Button>
+          <Button cargando={guardar.isPending} onClick={() => submit()}>
+            Guardar
+          </Button>
+        </>
+      }
+    >
+      <form onSubmit={submit} className="space-y-4" noValidate>
+        <Input etiqueta="Nombre" required value={form.nombre} onChange={set('nombre')} error={e?.errorDe('nombre')} maxLength={150} />
+        <Input etiqueta="Especialización" value={form.especializacion} onChange={set('especializacion')} error={e?.errorDe('especializacion')} />
+        <Textarea etiqueta="Descripción" value={form.descripcion} onChange={set('descripcion')} error={e?.errorDe('descripcion')} maxLength={2000} />
+        <Input etiqueta="Monto (ARS)" required inputMode="decimal" value={form.montoArs} onChange={set('montoArs')} error={e?.errorDe('montoArs')} ayuda={form.montoArs ? `Se muestra como ${formatARS(form.montoArs.replace(',', '.'))}` : 'Ej.: 15000'} />
+        <Input
+          etiqueta="Duración (minutos)"
+          type="number"
+          min={1}
+          max={720}
+          required={duracionFija}
+          value={form.duracionMinutos}
+          onChange={set('duracionMinutos')}
+          error={e?.errorDe('duracionMinutos')}
+          ayuda={duracionFija ? 'Obligatoria: tu negocio usa duración fija por servicio.' : 'Opcional: la duración la define cada empleado.'}
+        />
+        {e && !e.errores.length && <Alert tipo="peligro">{e.message}</Alert>}
+        <button type="submit" className="hidden" aria-hidden tabIndex={-1} />
+      </form>
+    </Modal>
+  );
+}
