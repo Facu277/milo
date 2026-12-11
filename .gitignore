@@ -54,3 +54,8 @@ docker-data/
 
 # ===== Claude Code (configuración personal) =====
 .claude/settings.local.json
+
+# Skills de agentes instalados localmente (npx skills)
+.agents/
+.claude/skills/
+skills-lock.json
