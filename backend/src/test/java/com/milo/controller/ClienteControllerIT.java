@@ -2,11 +2,14 @@ package com.milo.controller;
 
 import static com.milo.support.SeedIds.*;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.matchesPattern;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -86,6 +89,30 @@ class ClienteControllerIT extends ControllerIntegracionTestBase {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.titular.email").value(EMAIL_JUAN))
                 .andExpect(jsonPath("$..passwordHash").isEmpty());
+    }
+
+    @Test
+    void exportacionArcoIncluyeLasNotasInternasDeCadaNegocioSoloDelTitular() throws Exception {
+        jdbc.update("update cliente_negocio set notas_internas = ? where cliente_id = ? and negocio_id = ?",
+                "Belgrano: prefiere turnos por la manana", JUAN_CLIENTE, NEGOCIO_BELGRANO);
+        jdbc.update("update cliente_negocio set notas_internas = ? where cliente_id = ?",
+                "Nota privada sobre Flor", FLOR_CLIENTE);
+
+        ejecutar(get("/api/v1/clientes/me/privacidad/exportar"), tokenClienteJuan())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.negociosVinculados.length()").value(2))
+                .andExpect(jsonPath("$.negociosVinculados[?(@.negocioId == '" + NEGOCIO_BELGRANO + "')].notasInternas")
+                        .value("Belgrano: prefiere turnos por la manana"))
+                // Sin notas: la clave está presente con null (estructura estable).
+                .andExpect(jsonPath("$.negociosVinculados[?(@.negocioId == '" + NEGOCIO_BARBERIA + "')]"
+                        + ".notasInternas").value(org.hamcrest.Matchers.contains(org.hamcrest.Matchers.nullValue())))
+                .andExpect(content().string(not(containsString("Nota privada sobre Flor"))));
+
+        ejecutar(get("/api/v1/clientes/me/privacidad/exportar"), tokenClienteFlor())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.negociosVinculados.length()").value(1))
+                .andExpect(jsonPath("$.negociosVinculados[0].notasInternas").value("Nota privada sobre Flor"))
+                .andExpect(content().string(not(containsString("prefiere turnos por la manana"))));
     }
 
     @Test

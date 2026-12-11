@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.milo.config.ClockConfig;
 import com.milo.dto.auth.LoginRequest;
+import com.milo.dto.privacidad.ExportacionDatosResponse;
 import com.milo.dto.privacidad.SupresionDatosRequest;
 import com.milo.dto.privacidad.SupresionDatosResponse;
 import com.milo.exception.ConflictoException;
@@ -191,6 +192,54 @@ class PrivacidadArcoServiceIT extends IntegracionTestBase {
                 .hasMessageContaining("TRN-101").hasMessageContaining("TRN-104");
 
         assertThat(jdbc.queryForMap("select * from clientes where id = ?", JUAN_CLIENTE)).isEqualTo(antes);
+    }
+
+    /**
+     * Acceso (art. 14): la exportación incluye las notas internas que cada negocio registró sobre
+     * el titular, asociadas a su negocio, y nunca las notas de otro cliente.
+     */
+    @Test
+    void laExportacionIncluyeLasNotasDeCadaNegocioSinMezclarlasConLasDeOtrosClientes() {
+        jdbc.update("update cliente_negocio set notas_internas = ? where cliente_id = ? and negocio_id = ?",
+                "Belgrano: prefiere turnos tarde", TOMAS_CLIENTE, NEGOCIO_BELGRANO);
+        jdbc.update("update cliente_negocio set notas_internas = ? where cliente_id = ? and negocio_id = ?",
+                "Barbería: corte con tijera", TOMAS_CLIENTE, NEGOCIO_BARBERIA);
+        jdbc.update("update cliente_negocio set notas_internas = ? where cliente_id = ?",
+                "Nota sobre Juan que Tomás no debe ver", JUAN_CLIENTE);
+        jdbc.update("update cliente_negocio set notas_internas = ? where cliente_id = ?",
+                "Nota sobre Flor que Tomás no debe ver", FLOR_CLIENTE);
+
+        ExportacionDatosResponse exportacion = privacidadArcoService.exportar();
+
+        Map<UUID, String> notasPorNegocio = new java.util.HashMap<>();
+        exportacion.negociosVinculados().forEach(v -> notasPorNegocio.put(v.negocioId(), v.notasInternas()));
+        assertThat(notasPorNegocio).containsOnly(
+                Map.entry(NEGOCIO_BELGRANO, "Belgrano: prefiere turnos tarde"),
+                Map.entry(NEGOCIO_BARBERIA, "Barbería: corte con tijera"));
+
+        // Del otro lado: Juan ve solo las suyas y una nota nula se exporta como null.
+        jdbc.update("update cliente_negocio set notas_internas = null where cliente_id = ? and negocio_id = ?",
+                JUAN_CLIENTE, NEGOCIO_BARBERIA);
+        autenticarComo(cliente(JUAN_CLIENTE, EMAIL_JUAN));
+        ExportacionDatosResponse deJuan = privacidadArcoService.exportar();
+        assertThat(deJuan.negociosVinculados())
+                .extracting(ExportacionDatosResponse.VinculoNegocio::negocioId,
+                        ExportacionDatosResponse.VinculoNegocio::notasInternas)
+                .containsExactlyInAnyOrder(
+                        org.assertj.core.groups.Tuple.tuple(NEGOCIO_BELGRANO, "Nota sobre Juan que Tomás no debe ver"),
+                        org.assertj.core.groups.Tuple.tuple(NEGOCIO_BARBERIA, null));
+    }
+
+    @Test
+    void laSupresionBorraLasNotasDelTitularEnTodosSusVinculosSinTocarLasDeOtrosClientes() {
+        jdbc.update("update cliente_negocio set notas_internas = 'Nota sobre Juan' where cliente_id = ?", JUAN_CLIENTE);
+
+        privacidadArcoService.suprimir(new SupresionDatosRequest(true));
+
+        assertThat(jdbc.queryForList("select notas_internas from cliente_negocio where cliente_id = ?", String.class,
+                TOMAS_CLIENTE)).hasSize(2).containsOnlyNulls();
+        assertThat(jdbc.queryForList("select notas_internas from cliente_negocio where cliente_id = ?", String.class,
+                JUAN_CLIENTE)).hasSize(2).containsOnly("Nota sobre Juan");
     }
 
     /**

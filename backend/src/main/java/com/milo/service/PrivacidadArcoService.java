@@ -56,13 +56,15 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <h2>Acceso — {@link #exportar()}</h2>
  * Datos de la cuenta (sin {@code passwordHash}), fecha de consentimiento, negocios vinculados
- * (nombre y primer turno), turnos de todos los negocios y emails simulados recibidos.
- * <p><b>Decisión — notas internas:</b> NO se exportan las {@code cliente_negocio.notas_internas}.
- * Son anotaciones operativas que cada comercio registra en su cartera: el responsable de esa
- * base es el negocio (Milo actúa como plataforma/encargado), y el titular puede ejercer el
- * acceso sobre ellas ante ese negocio. Además, exponerlas filtraría criterios internos de un
- * comercio a un tercero. La exportación lo informa en {@code aclaraciones}. (Criterio a
- * validar por asesoría legal antes de producción.)
+ * (nombre, primer turno y notas internas), turnos de todos los negocios y emails simulados
+ * recibidos.
+ * <p><b>Decisión — notas internas (decisión del usuario/producto):</b> SÍ se exportan las
+ * {@code cliente_negocio.notas_internas} de cada vínculo del titular. El art. 14 de la Ley 25.326
+ * da acceso a todos los datos que se tienen del titular, incluidas las anotaciones que cada
+ * responsable (el negocio) registró sobre él. Solo se leen los vínculos del cliente del JWT
+ * ({@code findVinculosDeCliente}): nunca aparecen notas sobre otros clientes. Notas
+ * {@code null} se exportan como {@code null} (clave presente). La supresión las borra
+ * ({@code limpiarNotasDeCliente}).
  *
  * <h2>Rectificación — {@link #rectificar(RectificacionDatosRequest)}</h2>
  * Nombre, teléfono, email y/o DNI. El email se normaliza y debe ser único entre owners,
@@ -145,9 +147,9 @@ public class PrivacidadArcoService {
             + "supresión (Ley N.º 25.326, art. 16). Se conserva solo el registro de envío.</p>";
     static final List<String> ACLARACIONES = List.of(
             "La contraseña no se exporta: Milo solo guarda un hash irreversible (BCrypt).",
-            "Las notas internas que cada negocio registra en su cartera de clientes no se incluyen: son "
-                    + "anotaciones operativas del comercio, responsable de esa información. Podés solicitarlas "
-                    + "directamente al negocio.",
+            "Las notas internas de cada negocio vinculado son anotaciones que ese comercio registró sobre vos "
+                    + "en su cartera de clientes; el negocio es responsable de su contenido. Podés pedir su "
+                    + "rectificación al negocio o su supresión ejerciendo tu derecho de supresión.",
             "Los turnos incluyen monto y medio de pago porque son registros contables; ante una supresión se "
                     + "conservan disociados de tus datos personales.");
 
@@ -193,7 +195,7 @@ public class PrivacidadArcoService {
 
         List<VinculoNegocio> vinculos = clienteNegocioRepository.findVinculosDeCliente(cliente.getId()).stream()
                 .map(cn -> new VinculoNegocio(cn.getNegocio().getId(), cn.getNegocio().getNombre(),
-                        cn.getPrimerTurnoAt()))
+                        cn.getPrimerTurnoAt(), cn.getNotasInternas()))
                 .toList();
         Instant ahora = clock.instant();
         List<TurnoResponse> turnos = turnoRepository.findDeCliente(cliente.getId()).stream()

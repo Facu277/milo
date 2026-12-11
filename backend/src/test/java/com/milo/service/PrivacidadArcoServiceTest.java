@@ -238,7 +238,7 @@ class PrivacidadArcoServiceTest {
         }
 
         @Test
-        void debeExportarVinculosConNombreDelNegocioYPrimerTurnoSinNotasInternas() {
+        void debeExportarVinculosConNombreDelNegocioPrimerTurnoYNotasInternasDeCadaNegocio() {
             when(clienteRepository.findByIdAndAnonimizadoFalse(cliente.getId())).thenReturn(Optional.of(cliente));
             ClienteNegocio v1 = Fixtures.vinculo(cliente, negocio, NOTAS);
             ClienteNegocio v2 = new ClienteNegocio(cliente, otroNegocio, OffsetDateTime.parse("2026-05-10T15:00:00-03:00"));
@@ -254,10 +254,52 @@ class PrivacidadArcoServiceTest {
             assertThat(r.negociosVinculados()).extracting(ExportacionDatosResponse.VinculoNegocio::primerTurnoAt)
                     .containsExactly(OffsetDateTime.parse("2026-03-01T10:00:00-03:00"),
                             OffsetDateTime.parse("2026-05-10T15:00:00-03:00"));
-            assertThat(nombresDeComponentes(ExportacionDatosResponse.VinculoNegocio.class))
-                    .noneMatch(n -> n.contains("nota"));
-            assertThat(r.negociosVinculados().toString()).doesNotContain(NOTAS).doesNotContain("conflictivo");
-            assertThat(r.aclaraciones()).anyMatch(a -> a.toLowerCase(Locale.ROOT).contains("notas internas"));
+            // Cada nota queda asociada a SU negocio (no se mezclan entre vínculos).
+            assertThat(r.negociosVinculados()).extracting(ExportacionDatosResponse.VinculoNegocio::notasInternas)
+                    .containsExactly(NOTAS, "Cliente conflictivo");
+            assertThat(r.aclaraciones()).anyMatch(a -> a.toLowerCase(Locale.ROOT).contains("notas internas")
+                    && a.contains("responsable"));
+            assertThat(r.aclaraciones()).noneMatch(a -> a.contains("no se incluyen"));
+        }
+
+        @Test
+        void vinculoSinNotasSeExportaConNotasNulas() {
+            when(clienteRepository.findByIdAndAnonimizadoFalse(cliente.getId())).thenReturn(Optional.of(cliente));
+            when(clienteNegocioRepository.findVinculosDeCliente(cliente.getId()))
+                    .thenReturn(List.of(Fixtures.vinculo(cliente, negocio, null)));
+
+            ExportacionDatosResponse r = service.exportar();
+
+            assertThat(r.negociosVinculados()).singleElement().satisfies(v -> {
+                assertThat(v.negocioId()).isEqualTo(negocio.getId());
+                assertThat(v.notasInternas()).isNull();
+            });
+        }
+
+        @Test
+        void soloSeLeenLosVinculosDelTitularDelToken() {
+            when(clienteRepository.findByIdAndAnonimizadoFalse(cliente.getId())).thenReturn(Optional.of(cliente));
+
+            service.exportar();
+
+            verify(clienteNegocioRepository).findVinculosDeCliente(cliente.getId());
+            verify(clienteNegocioRepository, never()).findCarteraDeNegocio(any());
+            verify(clienteNegocioRepository, never()).findEnCartera(any(), any());
+        }
+
+        @Test
+        void elToStringDeLaExportacionYDelVinculoNoExponenLasNotas() {
+            when(clienteRepository.findByIdAndAnonimizadoFalse(cliente.getId())).thenReturn(Optional.of(cliente));
+            when(clienteNegocioRepository.findVinculosDeCliente(cliente.getId()))
+                    .thenReturn(List.of(Fixtures.vinculo(cliente, negocio, NOTAS)));
+
+            ExportacionDatosResponse r = service.exportar();
+
+            assertThat(r.toString()).doesNotContain("lavanda");
+            assertThat(r.negociosVinculados().getFirst().toString()).doesNotContain("lavanda")
+                    .contains("notasInternas=***");
+            assertThat(new ExportacionDatosResponse.VinculoNegocio(negocio.getId(), "X", null, null).toString())
+                    .contains("notasInternas=null");
         }
 
         @Test
@@ -985,12 +1027,14 @@ class PrivacidadArcoServiceTest {
         }
 
         @Test
-        void exportarNoLogueaDatosPersonales() {
+        void exportarNoLogueaDatosPersonalesNiNotasInternas() {
             when(clienteRepository.findByIdAndAnonimizadoFalse(cliente.getId())).thenReturn(Optional.of(cliente));
+            when(clienteNegocioRepository.findVinculosDeCliente(cliente.getId()))
+                    .thenReturn(List.of(Fixtures.vinculo(cliente, negocio, NOTAS)));
 
             service.exportar();
 
-            sinDatosPersonales(EMAIL, TELEFONO, DNI);
+            sinDatosPersonales(EMAIL, TELEFONO, DNI, "lavanda");
         }
 
         @Test
