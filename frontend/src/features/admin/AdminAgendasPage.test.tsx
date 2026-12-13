@@ -52,7 +52,7 @@ async function abrirNuevaFranja() {
   await screen.findByRole('option', { name: SOFIA.nombreCompleto });
   await userEvent.selectOptions(screen.getByLabelText(/prestador/i), SOFIA.id);
   await userEvent.click(nueva);
-  return screen.getByRole('dialog', { name: `Nueva franja · ${SOFIA.nombreCompleto}` });
+  return screen.getByRole('dialog', { name: `Nueva franja para ${SOFIA.nombreCompleto}` });
 }
 
 function setHora(dialogo: HTMLElement, etiqueta: RegExp, valor: string) {
@@ -92,7 +92,7 @@ describe('<AdminAgendasPage /> — franjas de agenda', () => {
     renderPagina();
     const put = vi.spyOn(api, 'put').mockResolvedValue({ data: LUNES });
     await userEvent.click(await screen.findByRole('button', { name: 'Editar franja de Lunes 09:00' }));
-    const dialogo = screen.getByRole('dialog', { name: `Editar franja · ${SOFIA.nombreCompleto}` });
+    const dialogo = screen.getByRole('dialog', { name: `Editar franja para ${SOFIA.nombreCompleto}` });
 
     expect(within(dialogo).getByLabelText(/^día/i)).toHaveValue('1');
     expect(within(dialogo).getByLabelText(/^desde/i)).toHaveValue('09:00');

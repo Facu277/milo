@@ -1,5 +1,4 @@
-import { ArrowRight, Briefcase, Crown, LogIn, MousePointerClick, Scissors, User } from 'lucide-react';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useLogin } from '../../api/auth';
 import type { AuthResponse, Rol } from '../../api/types';
@@ -12,21 +11,6 @@ import { ErrorAlert } from '../../components/ui/Estados';
 import { Input } from '../../components/ui/Field';
 import { MOSTRAR_LOGIN_DEMO } from '../../lib/config';
 import { CUENTAS_DEMO_EXTRA, CUENTAS_DEMO_PRINCIPALES, type CuentaDemo } from './cuentasDemo';
-
-const ICONO_ROL: Record<Rol, ReactNode> = {
-  OWNER: <Crown className="size-6" aria-hidden />,
-  ADMIN: <Briefcase className="size-6" aria-hidden />,
-  EMPLEADO: <Scissors className="size-6" aria-hidden />,
-  CLIENTE: <User className="size-6" aria-hidden />,
-};
-
-/** Fondo del ícono de cada rol (decorativo; el rol siempre se lee en el texto). */
-const TONO_ROL: Record<Rol, string> = {
-  OWNER: 'bg-primary text-accent',
-  ADMIN: 'bg-secondary/15 text-secondary-strong',
-  EMPLEADO: 'bg-warning/15 text-warning-strong',
-  CLIENTE: 'bg-accent/15 text-accent-strong',
-};
 
 /** Qué puede hacer cada rol, para elegir la cuenta demo sin leer la documentación. */
 const QUE_HACE: Record<Rol, string> = {
@@ -104,38 +88,34 @@ export function LoginPage() {
           {estado?.mensajeSupresion && <p className="mt-1">{estado.mensajeSupresion}</p>}
         </Alert>
       )}
-      <div className={`grid gap-6 ${MOSTRAR_LOGIN_DEMO ? 'lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]' : 'mx-auto max-w-xl'}`}>
+      <div className={`grid gap-6 ${MOSTRAR_LOGIN_DEMO ? 'lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-start' : 'mx-auto max-w-xl'}`}>
         {MOSTRAR_LOGIN_DEMO && (
-          <section aria-labelledby="titulo-demo" className="relative isolate overflow-hidden rounded-card border border-borde bg-white p-5 shadow-card sm:p-6">
-            <div aria-hidden className="absolute inset-x-0 top-0 h-1.5 bg-linear-to-r from-accent to-secondary" />
-            <p className="inline-flex items-center gap-2 rounded-full bg-accent-suave px-3 py-1 text-sm font-semibold text-accent-strong">
-              <MousePointerClick className="size-4" aria-hidden /> Recomendado para probar
-            </p>
-            <h2 id="titulo-demo" className="mt-3 text-2xl font-bold">
-              Probá Milo con un clic
+          <section aria-labelledby="titulo-demo" className="rounded-card border border-borde bg-white p-5 sm:p-6">
+            <h2 id="titulo-demo" className="text-2xl font-bold">
+              Probá Milo con una cuenta demo
             </h2>
-            <p className="mt-1 text-md text-primary/75">Elegí un rol y entrás con datos ficticios del entorno de desarrollo (docs/05).</p>
-            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+            <p className="mt-1 text-md text-primary/75">Elegí un rol y entrás con datos ficticios.</p>
+            <ul className="mt-5 divide-y divide-borde border-y border-borde">
               {CUENTAS_DEMO_PRINCIPALES.map((c) => (
-                <button
-                  key={c.email}
-                  type="button"
-                  onClick={() => ingresarDemo(c)}
-                  disabled={login.isPending}
-                  className="group flex min-h-28 items-start gap-3 rounded-control border-2 border-borde bg-white p-4 text-left transition duration-200 hover:-translate-y-0.5 hover:border-accent hover:shadow-card-hover disabled:translate-y-0 disabled:opacity-60"
-                >
-                  <span className={`flex size-12 shrink-0 items-center justify-center rounded-control ${TONO_ROL[c.rol]}`}>{ICONO_ROL[c.rol]}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center justify-between gap-2 text-lg font-bold">
-                      {cuentaEnCurso === c.email ? 'Ingresando…' : `Entrar como ${NOMBRE_ROL[c.rol]}`}
-                      <ArrowRight className="size-5 shrink-0 text-primary/50 transition-transform group-hover:translate-x-0.5" aria-hidden />
+                <li key={c.email}>
+                  <button
+                    type="button"
+                    onClick={() => ingresarDemo(c)}
+                    disabled={login.isPending}
+                    className="group grid w-full grid-cols-[6.5rem_minmax(0,1fr)] items-baseline gap-x-4 gap-y-0.5 px-1 py-4 text-left transition-colors hover:bg-base disabled:opacity-60 sm:grid-cols-[8rem_minmax(0,1fr)_auto]"
+                  >
+                    <span className="font-display text-xl font-bold group-hover:text-accent-strong">{NOMBRE_ROL[c.rol]}</span>
+                    <span className="min-w-0">
+                      <span className="block text-md font-semibold">{c.nombre}</span>
+                      <span className="block text-sm text-primary/75">{QUE_HACE[c.rol]}</span>
                     </span>
-                    <span className="mt-0.5 block text-sm font-semibold">{c.nombre}</span>
-                    <span className="block text-sm text-primary/75">{QUE_HACE[c.rol]}</span>
-                  </span>
-                </button>
+                    <span className="col-start-2 text-sm font-semibold text-secondary-strong sm:col-start-3">
+                      {cuentaEnCurso === c.email ? 'Ingresando…' : `Entrar como ${NOMBRE_ROL[c.rol]}`}
+                    </span>
+                  </button>
+                </li>
               ))}
-            </div>
+            </ul>
             <details className="mt-5 rounded-control border border-borde">
               <summary className="flex min-h-12 cursor-pointer items-center px-4 text-md font-semibold text-secondary-strong">Ver otras cuentas demo</summary>
               <ul className="divide-y divide-primary/10 border-t border-borde px-4">
@@ -162,7 +142,7 @@ export function LoginPage() {
             <Input etiqueta="Email" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
             <Input etiqueta="Contraseña" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
             <ErrorAlert error={login.error} titulo="No pudimos iniciar sesión" />
-            <Button type="submit" variante="primario" tamanio="lg" className="w-full" cargando={login.isPending && !cuentaEnCurso} disabled={!email || !password || login.isPending} icono={<LogIn className="size-5" aria-hidden />}>
+            <Button type="submit" variante="primario" tamanio="lg" className="w-full" cargando={login.isPending && !cuentaEnCurso} disabled={!email || !password || login.isPending}>
               Ingresar
             </Button>
           </form>

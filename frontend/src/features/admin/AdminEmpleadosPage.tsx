@@ -1,4 +1,3 @@
-import { ListChecks, Pencil, Power, PowerOff, UserPlus } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
 import {
   useActualizarEmpleado,
@@ -41,7 +40,7 @@ export function AdminEmpleadosPage() {
         titulo="Equipo"
         descripcion="Acá ves a las personas de tu negocio. Tocá “Servicios” para elegir qué atiende cada una, o “Sumar integrante” para agregar a alguien."
         acciones={
-          <Button variante="acento" onClick={() => setEditando('nuevo')} icono={<UserPlus className="size-5" aria-hidden />}>
+          <Button variante="acento" onClick={() => setEditando('nuevo')}>
             Sumar integrante
           </Button>
         }
@@ -58,7 +57,7 @@ export function AdminEmpleadosPage() {
                       <p className="text-lg font-bold">{e.nombreCompleto}</p>
                       <p className="truncate text-sm text-primary/75">
                         {e.email}
-                        {e.telefono ? ` · ${e.telefono}` : ''}
+                        {e.telefono ? `, ${e.telefono}` : ''}
                       </p>
                       <p className="text-sm text-primary/75">{e.especializacion ?? 'Sin especialización'}</p>
                     </div>
@@ -82,10 +81,10 @@ export function AdminEmpleadosPage() {
                     )}
                   </div>
                   <div className="mt-auto flex flex-wrap gap-2">
-                    <Button variante="secundario" tamanio="sm" onClick={() => setHabilitando(e.id)} icono={<ListChecks className="size-4" aria-hidden />}>
+                    <Button variante="secundario" tamanio="sm" onClick={() => setHabilitando(e.id)}>
                       Servicios
                     </Button>
-                    <Button variante="secundario" tamanio="sm" onClick={() => setEditando(e)} icono={<Pencil className="size-4" aria-hidden />}>
+                    <Button variante="secundario" tamanio="sm" onClick={() => setEditando(e)}>
                       Editar
                     </Button>
                     {e.id !== usuario?.id && (
@@ -95,7 +94,6 @@ export function AdminEmpleadosPage() {
                         disabled={cambiarActivo.isPending}
                         // Desactivar quita el acceso y lo saca del portal: se confirma (activar no).
                         onClick={() => (e.activo ? setADesactivar(e) : cambiarActivo.mutate({ id: e.id, activo: true }))}
-                        icono={e.activo ? <PowerOff className="size-4" aria-hidden /> : <Power className="size-4" aria-hidden />}
                       >
                         {e.activo ? 'Desactivar' : 'Activar'}
                       </Button>

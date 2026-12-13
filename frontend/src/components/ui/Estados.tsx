@@ -1,4 +1,4 @@
-import { Inbox, LoaderCircle, RotateCw, type LucideIcon } from 'lucide-react';
+import { LoaderCircle } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { aApiError } from '../../api/errors';
 import { Alert } from './Alert';
@@ -8,21 +8,21 @@ import { IlustracionMarca } from './Ilustracion';
 export function Cargando({ texto = 'Cargando…' }: { texto?: string }) {
   return (
     <div role="status" className="flex items-center justify-center gap-3 py-12 text-md text-primary/75">
-      <LoaderCircle className="size-6 animate-spin text-accent-strong" aria-hidden />
+      <LoaderCircle className="size-5 animate-spin text-accent-strong" aria-hidden />
       {texto}
     </div>
   );
 }
 
 /**
- * Estado vacío (MASTER §5): ilustración de marca, título, una frase de ayuda (children) y,
- * opcionalmente, una acción.
+ * Estado vacío (MASTER §5): marca gráfica, título, una frase de ayuda (children) y, opcionalmente,
+ * una acción. `icono` se acepta por compatibilidad pero ya no se dibuja (rediseño sin íconos decorativos).
  */
-export function Vacio({ titulo, children, icono = Inbox, accion }: { titulo: string; children?: ReactNode; icono?: LucideIcon; accion?: ReactNode }) {
+export function Vacio({ titulo, children, accion }: { titulo: string; children?: ReactNode; icono?: unknown; accion?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-3 rounded-card border border-dashed border-borde-fuerte bg-white px-6 py-10 text-center">
-      <IlustracionMarca icono={icono} />
-      <p className="mt-1 text-xl font-bold text-primary">{titulo}</p>
+    <div className="flex flex-col items-start gap-3 rounded-card border border-borde bg-white px-6 py-8 sm:px-8">
+      <IlustracionMarca />
+      <p className="mt-2 font-display text-xl font-bold text-primary">{titulo}</p>
       {children && <div className="max-w-md text-md text-primary/75">{children}</div>}
       {accion && <div className="mt-2">{accion}</div>}
     </div>
@@ -37,7 +37,7 @@ export function ErrorAlert({ error, titulo, reintentar, className }: { error: un
     <Alert tipo="peligro" titulo={titulo ?? (e.status === 429 ? 'Demasiados intentos' : e.titulo)} className={className}>
       <p>{e.message}</p>
       {reintentar && (
-        <Button variante="secundario" tamanio="sm" className="mt-3" icono={<RotateCw className="size-4" aria-hidden />} onClick={reintentar}>
+        <Button variante="secundario" tamanio="sm" className="mt-3" onClick={reintentar}>
           Reintentar
         </Button>
       )}

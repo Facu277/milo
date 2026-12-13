@@ -1,4 +1,3 @@
-import { Clock, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useEliminarMiFranja, useGuardarMiFranja, useMiAgenda, useMisServiciosPrestador } from '../../api/empleado';
 import type { AgendaFranja } from '../../api/types';
@@ -37,7 +36,7 @@ export function EmpleadoDisponibilidadPage() {
         titulo="Mi disponibilidad"
         descripcion="Acá definís qué días y en qué horarios atendés. Tocá “Nueva franja” para sumar un horario; los clientes solo ven turnos dentro de tus franjas."
         acciones={
-          <Button variante="acento" onClick={() => setEditando('nueva')} disabled={!servicios.data?.length} icono={<Plus className="size-5" aria-hidden />}>
+          <Button variante="acento" onClick={() => setEditando('nueva')} disabled={!servicios.data?.length}>
             Nueva franja
           </Button>
         }
@@ -49,14 +48,14 @@ export function EmpleadoDisponibilidadPage() {
             <div className="flex flex-wrap gap-2">
               {lista.map((s) => (
                 <Badge key={s.servicioId} tono={s.activo ? 'secundario' : 'neutro'}>
-                  {s.nombre} · {s.duracionMinutos ? `${s.duracionMinutos} min` : 'duración a definir por vos'}
+                  {s.nombre}, {s.duracionMinutos ? `${s.duracionMinutos} min` : 'duración a definir por vos'}
                 </Badge>
               ))}
             </div>
           )}
         </EstadoConsulta>
       </Card>
-      <EstadoConsulta consulta={agenda} vacio={<Vacio titulo="No cargaste franjas todavía." icono={Clock}>Sin franjas no aparecés en el portal de reservas.</Vacio>}>
+      <EstadoConsulta consulta={agenda} vacio={<Vacio titulo="No cargaste franjas todavía.">Sin franjas no aparecés en el portal de reservas.</Vacio>}>
         {(franjas) => <AgendaFranjasLista franjas={franjas} mostrarEmpleado={false} onEditar={setEditando} onEliminar={setAEliminar} eliminando={eliminar.isPending} />}
       </EstadoConsulta>
       <ConfirmarEliminarFranja

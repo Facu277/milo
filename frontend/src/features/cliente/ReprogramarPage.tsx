@@ -1,4 +1,3 @@
-import { ArrowLeft, CalendarClock } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMiTurno, useReprogramar } from '../../api/cliente';
@@ -51,7 +50,7 @@ export function ReprogramarPage() {
       <PageHeader
         antes={
           <Link to={`/mis-turnos/${t.id}`} className="inline-flex min-h-11 items-center gap-2 rounded-control text-md font-semibold text-secondary-strong hover:underline">
-            <ArrowLeft className="size-5" aria-hidden /> Volver al turno
+Volver al turno
           </Link>
         }
         titulo={t.esperandoDecisionCliente ? 'Reprogramar sin cargo' : 'Reprogramar turno'}
@@ -86,10 +85,10 @@ export function ReprogramarPage() {
           <div className="min-w-0 space-y-4">
             <Card className="border-t-4 border-t-accent">
               <h2 className="text-sm font-semibold text-primary/75">Nuevo horario</h2>
-              <p className="mt-1 text-xl font-bold">{slot && fecha ? `${capitalizar(formatFechaLarga(fecha))} · ${formatHora(slot.horaInicio)} hs` : 'Elegí un horario'}</p>
+              <p className="mt-1 text-xl font-bold">{slot && fecha ? `${capitalizar(formatFechaLarga(fecha))}, ${formatHora(slot.horaInicio)} hs` : 'Elegí un horario'}</p>
               {slot?.empleadoNombre && <p className="text-md">con {slot.empleadoNombre}</p>}
               <ErrorAlert error={reprogramar.error} className="mt-3" />
-              <Button variante="acento" tamanio="lg" className="mt-4 w-full" disabled={!slot} cargando={reprogramar.isPending} onClick={confirmar} icono={<CalendarClock className="size-5" aria-hidden />}>
+              <Button variante="acento" tamanio="lg" className="mt-4 w-full" disabled={!slot} cargando={reprogramar.isPending} onClick={confirmar}>
                 Confirmar reprogramación
               </Button>
             </Card>

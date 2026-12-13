@@ -91,3 +91,19 @@ y ajustado a la **paleta oficial de CLAUDE.md §5**, que tiene prioridad sobre l
 - [ ] `prefers-reduced-motion` respetado.
 - [ ] Cada página con H1 + instrucción breve; flujos con indicador de pasos.
 - [ ] `npm run build`, `npm run lint`, `npm run test` en verde.
+
+## 8. Rediseño v1.2 (2026-12-13) — prevalece sobre §1.5, §5 y §6 donde se contradigan
+
+- **Concepto:** la agenda es la protagonista. Las superficies se separan por borde y aire, no por sombras ni degradados; menos "kit de tarjetas" y más herramienta de trabajo.
+- **Tipografía:** títulos, horarios y cifras en **Bricolage Grotesque** (autohospedada con `@fontsource-variable/bricolage-grotesque`, `font-display`); el cuerpo sigue en Plus Jakarta Sans.
+- **Forma:** controles 10 px, superficies 14 px; sin blobs ni degradados de marca.
+- **Íconos:** solo donde informan o son la convención: barra inferior del móvil, menú, cerrar diálogo, carga, copiar, error de campo, link externo, paso completado y cliente oculto. Fuera de botones, títulos, alertas, badges y métricas: el texto alcanza.
+- **Badges:** punto de color + texto (el estado siempre se lee). **Alertas:** barra lateral de color + título.
+- **Header claro** con navegación solo texto (subrayado esmeralda en la sección activa); la barra lateral de admin/owner sigue oscura.
+- **Animaciones (3, todas anuladas con `prefers-reduced-motion`):**
+  1. `vista-entrar`: la vista nueva entra al navegar (AppLayout, `key` = ruta).
+  2. `turno-llenar`: la agenda del héroe del portal se completa turno por turno al cargar.
+  3. `sello` + `trazo-check`: el turno confirmado se "sella" como Pagado tras el pago.
+- **Scroll:** al navegar (PUSH/REPLACE) la página vuelve arriba; en atrás/adelante (POP) se respeta el navegador.
+- **Cursor:** mano (`cursor: pointer`) en todo lo accionable (botones, radios, tabs, `summary`, `select`, archivos) desde `index.css`; `not-allowed` en lo deshabilitado. Tailwind v4 deja los `<button>` con el cursor por defecto.
+- **Elegir el día:** un solo calendario mensual en línea (`CalendarioDias`), en lugar de 14 botones y un campo de fecha aparte. Muestra 60 días reservables desde hoy; los días pasados o fuera de rango se ven tachados y no son opciones. Es un radio group: flechas (día/semana), Inicio/Fin y RePág/AvPág (mes). En ≥ lg, calendario y horarios van lado a lado. No filtra por disponibilidad: para eso haría falta un endpoint de "días con horarios libres" en el backend (decisión 2026-12-13: no tocar el backend por ahora).

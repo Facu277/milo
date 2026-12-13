@@ -1,4 +1,3 @@
-import { Banknote, Building2, CalendarCheck, Mail, Users, UserSquare } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useOwnerMetricas } from '../../api/owner';
 import { ESTADOS_TURNO } from '../../api/types';
@@ -17,12 +16,12 @@ export function OwnerDashboard() {
         {(m) => (
           <div className="space-y-8">
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              <Stat etiqueta="Negocios" valor={m.negocios.total} detalle={`${m.negocios.habilitados} habilitados · ${m.negocios.deshabilitados} deshabilitados`} icono={<Building2 className="size-5" aria-hidden />} />
-              <Stat etiqueta="Turnos procesados" valor={m.turnosProcesados} detalle="Confirmados, en curso, finalizados y cancelados" icono={<CalendarCheck className="size-5" aria-hidden />} />
-              <Stat etiqueta="Facturación bruta" valor={formatARS(m.facturacionBrutaArs)} detalle="Turnos pagados no reembolsados" icono={<Banknote className="size-5" aria-hidden />} />
-              <Stat etiqueta="Equipos de negocios" valor={m.usuariosNegocio.total} detalle={`${m.usuariosNegocio.activos} activos (admins y empleados)`} icono={<UserSquare className="size-5" aria-hidden />} />
-              <Stat etiqueta="Clientes registrados" valor={m.clientesRegistrados} detalle="Sin contar cuentas anonimizadas" icono={<Users className="size-5" aria-hidden />} />
-              <Stat etiqueta="Emails simulados" valor={m.notificacionesSimuladas} detalle={<Link to="/bandeja" className="font-semibold text-secondary-strong underline underline-offset-2">Ver auditoría</Link>} icono={<Mail className="size-5" aria-hidden />} />
+              <Stat etiqueta="Negocios" valor={m.negocios.total} detalle={`${m.negocios.habilitados} habilitados, ${m.negocios.deshabilitados} deshabilitados`} />
+              <Stat etiqueta="Turnos procesados" valor={m.turnosProcesados} detalle="Confirmados, en curso, finalizados y cancelados" />
+              <Stat etiqueta="Facturación bruta" valor={formatARS(m.facturacionBrutaArs)} detalle="Turnos pagados no reembolsados" />
+              <Stat etiqueta="Equipos de negocios" valor={m.usuariosNegocio.total} detalle={`${m.usuariosNegocio.activos} activos (admins y empleados)`} />
+              <Stat etiqueta="Clientes registrados" valor={m.clientesRegistrados} detalle="Sin contar cuentas anonimizadas" />
+              <Stat etiqueta="Emails simulados" valor={m.notificacionesSimuladas} detalle={<Link to="/bandeja" className="font-semibold text-secondary-strong underline underline-offset-2">Ver auditoría</Link>} />
             </div>
             <div className="grid gap-4 lg:grid-cols-2">
               <Card>

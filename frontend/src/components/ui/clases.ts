@@ -2,20 +2,20 @@
  * Clases de botón compartidas (también para <Link> con aspecto de botón).
  *
  * MASTER §5: alto mínimo 48 px (44 px en `sm`, para acciones dentro de tarjetas y tablas),
- * ícono + texto, estados hover/active/focus/disabled. Una sola acción principal por vista:
+ * texto claro (íconos solo si aportan información), estados hover/active/focus/disabled. Una sola acción principal por vista:
  * `acento` (emerald) es el CTA; `primario` (slate oscuro) queda para la acción fuerte secundaria.
  */
 export type Variante = 'primario' | 'acento' | 'secundario' | 'peligro' | 'peligro-borde' | 'fantasma';
 
 const VARIANTES: Record<Variante, string> = {
-  primario: 'bg-primary text-white shadow-sm hover:bg-primary/90',
+  primario: 'bg-primary text-white hover:bg-primary/90',
   // Texto oscuro sobre Emerald 500: 5.8:1 (WCAG AA).
-  acento: 'bg-accent text-primary shadow-sm hover:bg-accent/85 hover:shadow-md',
+  acento: 'bg-accent text-primary hover:bg-[color-mix(in_srgb,var(--color-accent)_88%,var(--color-primary))]',
   secundario: 'bg-white text-primary border border-borde-fuerte hover:border-primary/40 hover:bg-primary/5',
   // Blanco sobre danger-strong (#B91C1C): 6,47:1.
-  peligro: 'bg-danger-strong text-white shadow-sm hover:bg-danger-strong/90',
+  peligro: 'bg-danger-strong text-white hover:bg-danger-strong/90',
   'peligro-borde': 'bg-white text-danger-strong border border-danger/70 hover:bg-danger/10',
-  fantasma: 'text-secondary-strong hover:bg-secondary/10',
+  fantasma: 'text-secondary-strong underline-offset-4 hover:underline',
 };
 
 export const TAMANIOS = {

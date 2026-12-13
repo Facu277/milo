@@ -1,4 +1,3 @@
-import { Pencil, Plus, Power, PowerOff, Trash2 } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
 import { useAdminServicios, useBajaServicio, useCambiarActivoServicio, useGuardarServicio, useNegocioConfig } from '../../api/admin';
 import { aApiError } from '../../api/errors';
@@ -39,7 +38,7 @@ export function AdminServiciosPage() {
             : 'Acá cargás lo que ofrece tu negocio. Duración flexible: la define cada empleado en su agenda. Tocá “Nuevo servicio” para sumar uno.'
         }
         acciones={
-          <Button variante="acento" onClick={() => setEditando('nuevo')} icono={<Plus className="size-5" aria-hidden />}>
+          <Button variante="acento" onClick={() => setEditando('nuevo')}>
             Nuevo servicio
           </Button>
         }
@@ -70,7 +69,7 @@ export function AdminServiciosPage() {
                     <td role="cell" data-etiqueta="Estado" className="px-3 py-4">{s.activo ? <Badge tono="acento">Activo</Badge> : <Badge tono="peligro">Inactivo</Badge>}</td>
                     <td role="cell" className="px-5 py-4">
                       <div className="flex flex-wrap justify-end gap-2">
-                        <Button variante="secundario" tamanio="sm" onClick={() => setEditando(s)} icono={<Pencil className="size-4" aria-hidden />}>
+                        <Button variante="secundario" tamanio="sm" onClick={() => setEditando(s)}>
                           Editar
                         </Button>
                         <Button
@@ -79,12 +78,11 @@ export function AdminServiciosPage() {
                           // Desactivar saca el servicio del portal: se confirma (activar no).
                           onClick={() => (s.activo ? setADesactivar(s) : cambiarActivo.mutate({ id: s.id, activo: true }))}
                           disabled={cambiarActivo.isPending}
-                          icono={s.activo ? <PowerOff className="size-4" aria-hidden /> : <Power className="size-4" aria-hidden />}
                         >
                           {s.activo ? 'Desactivar' : 'Activar'}
                         </Button>
                         {s.activo && (
-                          <Button variante="peligro-borde" tamanio="sm" onClick={() => setADarDeBaja(s)} icono={<Trash2 className="size-4" aria-hidden />}>
+                          <Button variante="peligro-borde" tamanio="sm" onClick={() => setADarDeBaja(s)}>
                             Baja
                           </Button>
                         )}
