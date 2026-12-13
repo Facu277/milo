@@ -1,4 +1,3 @@
-import { Landmark } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { DatosTransferencia } from '../../api/types';
 import { BotonCopiar } from '../../components/ui/BotonCopiar';
@@ -13,7 +12,7 @@ export function DatosTransferenciaPanel({ datos }: { datos: DatosTransferencia }
   return (
     <section aria-labelledby="datos-transferencia-titulo" className="rounded-control border border-secondary/40 bg-secondary/5 p-4 sm:p-5">
       <h3 id="datos-transferencia-titulo" className="flex items-center gap-2 text-lg font-bold">
-        <Landmark className="size-5 shrink-0 text-secondary-strong" aria-hidden />
+
         Datos para transferir a {datos.negocioNombre}
       </h3>
       <dl className="mt-3 divide-y divide-primary/10 text-md">

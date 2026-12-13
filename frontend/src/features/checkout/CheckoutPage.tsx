@@ -1,4 +1,3 @@
-import { CalendarPlus, CheckCircle2, CreditCard, FileUp, Landmark, Mail, PartyPopper, XCircle } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useCancelarCheckout, useComprobanteTransferencia, useDatosTransferencia, useMiTurno, usePagoMercadoPago } from '../../api/cliente';
@@ -151,7 +150,7 @@ export function CheckoutPage() {
         titulo="Pagá tu reserva"
         descripcion={
           <>
-            Elegí cómo pagar y completá el pago antes de que termine el contador. Reserva <strong className="font-mono">{datos.codigoReserva}</strong> · pago simulado (MVP educativo).
+            Elegí cómo pagar y completá el pago antes de que termine el contador. Código de reserva <strong className="font-display tracking-wide">{datos.codigoReserva}</strong>. El pago es simulado (MVP educativo).
           </>
         }
       />
@@ -171,7 +170,7 @@ export function CheckoutPage() {
                 onClick={() => setMedio('MP')}
                 className={`flex min-h-14 min-w-0 items-center justify-center gap-2 rounded-control border-2 px-2 py-2 text-sm font-semibold break-words transition-colors sm:px-3 sm:text-md ${medioActivo === 'MP' ? 'border-primary bg-primary text-white' : 'border-borde bg-white hover:border-primary/50'}`}
               >
-                <CreditCard className="size-5 shrink-0" aria-hidden /> Mercado Pago
+                Mercado Pago
               </button>
               <button
                 type="button"
@@ -185,7 +184,7 @@ export function CheckoutPage() {
                 onClick={() => setMedio('TRANSFERENCIA')}
                 className={`flex min-h-14 min-w-0 items-center justify-center gap-2 rounded-control border-2 px-2 py-2 text-sm font-semibold break-words transition-colors sm:px-3 sm:text-md disabled:cursor-not-allowed disabled:opacity-50 ${medioActivo === 'TRANSFERENCIA' ? 'border-primary bg-primary text-white' : 'border-borde bg-white hover:border-primary/50'}`}
               >
-                <Landmark className="size-5 shrink-0" aria-hidden /> Transferencia
+                Transferencia
               </button>
             </div>
             {sinTransferencia && (
@@ -198,10 +197,10 @@ export function CheckoutPage() {
               <div className="mt-5 space-y-4" role="tabpanel" id="panel-medio-pago" aria-labelledby="tab-mp">
                 <p className="text-md text-primary/80">Simulá la respuesta de la pasarela de Mercado Pago. Si el pago se rechaza podés reintentar mientras el contador siga corriendo.</p>
                 <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-                  <Button variante="acento" tamanio="lg" onClick={() => pagarMp('APROBADO')} disabled={pagando} cargando={mp.isPending && mp.variables?.resultado === 'APROBADO'} icono={<CheckCircle2 className="size-5" aria-hidden />}>
+                  <Button variante="acento" tamanio="lg" onClick={() => pagarMp('APROBADO')} disabled={pagando} cargando={mp.isPending && mp.variables?.resultado === 'APROBADO'}>
                     Aprobar pago
                   </Button>
-                  <Button variante="peligro-borde" tamanio="lg" onClick={() => pagarMp('RECHAZADO')} disabled={pagando} cargando={mp.isPending && mp.variables?.resultado === 'RECHAZADO'} icono={<XCircle className="size-5" aria-hidden />}>
+                  <Button variante="peligro-borde" tamanio="lg" onClick={() => pagarMp('RECHAZADO')} disabled={pagando} cargando={mp.isPending && mp.variables?.resultado === 'RECHAZADO'}>
                     Simular rechazo
                   </Button>
                 </div>
@@ -240,7 +239,7 @@ export function CheckoutPage() {
                       </p>
                     )}
                   </div>
-                  <Button type="submit" variante="acento" tamanio="lg" disabled={pagando || !datosTransferencia.data} cargando={transferencia.isPending} icono={<FileUp className="size-5" aria-hidden />}>
+                  <Button type="submit" variante="acento" tamanio="lg" disabled={pagando || !datosTransferencia.data} cargando={transferencia.isPending}>
                     Enviar comprobante
                   </Button>
                 </form>
@@ -269,7 +268,6 @@ export function CheckoutPage() {
                 setConfirmandoCancelacion(true);
               }}
               disabled={pagando}
-              icono={<XCircle className="size-5" aria-hidden />}
             >
               Cancelar reserva
             </Button>
@@ -309,14 +307,13 @@ function Expirado({ turno }: { turno: Turno }) {
     aviso.current?.focus();
   }, []);
   return (
-    <Card className="mx-auto max-w-xl space-y-4 text-center">
+    <Card className="mx-auto max-w-xl space-y-4">
       <div ref={aviso} tabIndex={-1} className="rounded-control text-left focus:outline-none focus-visible:ring-4 focus-visible:ring-secondary-strong">
         <Alert tipo="advertencia" titulo="Se venció el tiempo para pagar">
           {AVISO_EXPIRADO}
         </Alert>
       </div>
       <Link to={rutaSelectorDe(turno)} className={`${clasesBoton('acento', 'lg')} w-full sm:w-auto`}>
-        <CalendarPlus className="size-5" aria-hidden />
         Elegir un horario nuevo en {turno.negocioNombre}
       </Link>
     </Card>
@@ -332,28 +329,28 @@ function Confirmado({ turno, pago }: { turno: Turno; pago: PagoResponse | null }
   }, []);
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <Card className="relative isolate overflow-hidden border-t-4 border-t-accent text-center">
-        <div aria-hidden className="blob-marca absolute -right-20 -top-24 -z-10 size-64 bg-accent/20" />
-        <div aria-hidden className="mx-auto flex size-20 items-center justify-center rounded-full bg-linear-to-br from-accent/30 to-secondary/20">
-          <CheckCircle2 className="size-11 text-accent-strong" strokeWidth={2.25} />
+      <Card className="relative overflow-hidden px-6 py-8 sm:px-10">
+        {/* Animación 3 (sello): el turno se "sella" como confirmado y el tilde se dibuja. */}
+        <div aria-hidden className="mb-4 inline-flex animate-sello items-center gap-2 rounded-md border-2 border-accent-strong px-3 py-1.5 font-display text-lg font-extrabold text-accent-strong sm:absolute sm:right-6 sm:top-6 sm:mb-0">
+          <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
+            <path d="M5 12.5l4.5 4.5L19 7.5" strokeDasharray="48" className="animate-trazo-check" />
+          </svg>
+          Pagado
         </div>
-        <h1 ref={titulo} tabIndex={-1} className="mt-4 text-3xl font-bold tracking-tight focus:outline-none md:text-4xl">
-          ¡Tu turno está confirmado!
+        <p className="font-display text-md font-semibold text-accent-strong">{turno.codigoReserva}</p>
+        <h1 ref={titulo} tabIndex={-1} className="mt-1 max-w-[18ch] text-3xl font-bold focus:outline-none md:text-4xl">
+          Tu turno está confirmado
         </h1>
-        <p className="mt-2 text-md text-primary/75">{pago?.mensaje ?? 'Recibimos tu pago.'}</p>
-        <p className="mt-3 inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-md">
-          <Mail className="size-5 text-secondary-strong" aria-hidden />
-          Te enviamos el email de confirmación.
+        <p className="mt-3 max-w-[60ch] text-md text-primary/75">{pago?.mensaje ?? 'Recibimos tu pago.'} Te esperamos en el local el día del turno.</p>
+        <p className="mt-3 text-md">
+          Te enviamos el email de confirmación.{' '}
           <Link to="/bandeja" className="font-semibold text-secondary-strong underline underline-offset-2">
             Ver bandeja de emails
           </Link>
         </p>
-        <p className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-accent-strong">
-          <PartyPopper className="size-5" aria-hidden /> Te esperamos en el local el día del turno.
-        </p>
       </Card>
       <ResumenTurno turno={turno} />
-      <div className="flex flex-col gap-3 sm:flex-row sm:justify-center">
+      <div className="flex flex-col gap-3 sm:flex-row">
         <Link to="/mis-turnos" className={clasesBoton('acento', 'lg')}>
           Ir a Mis turnos
         </Link>

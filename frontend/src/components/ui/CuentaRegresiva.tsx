@@ -1,4 +1,3 @@
-import { Timer } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { avisoInicioCheckout, avisoTiempoRestante, formatMinSeg, msRestantesBloqueo } from '../../lib/reglas';
 import { useCuentaRegresiva } from '../../lib/useCuentaRegresiva';
@@ -35,23 +34,16 @@ export function CuentaRegresiva({
 
   if (compacto) {
     return (
-      <span role="timer" aria-label={`Tiempo restante para pagar: ${texto}`} className="inline-flex min-h-11 items-center gap-1.5 rounded-control bg-warning px-3 py-1 font-mono text-md font-bold text-primary tabular-nums">
-        <Timer className="size-5" aria-hidden />
+      <span role="timer" aria-label={`Tiempo restante para pagar: ${texto}`} className="inline-flex min-h-11 items-center rounded-control bg-warning px-3 py-1 font-display text-lg font-bold text-primary tabular-nums">
         {texto}
       </span>
     );
   }
 
   return (
-    <div className={`flex items-center gap-4 rounded-card bg-warning p-5 text-primary shadow-card ${critico ? 'ring-4 ring-danger' : ''}`}>
-      <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-white/40" aria-hidden>
-        <Timer className="size-8" />
-      </span>
-      <div>
-        <p className="text-md font-bold">Tenés este horario reservado por</p>
-        <p role="timer" aria-label={`Tiempo restante para pagar: ${texto}`} className="font-mono text-4xl font-bold sm:text-5xl tracking-tight tabular-nums" data-testid="cuenta-regresiva">
-          {texto}
-        </p>
+    <div className={`flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-card border-2 bg-warning-suave px-5 py-4 text-primary ${critico ? 'border-danger' : 'border-warning'}`}>
+      <div className="min-w-0 max-w-md">
+        <p className="text-md font-bold">Tenés este horario reservado</p>
         <p className="text-sm font-medium">Si no completás el pago antes de que llegue a 00:00, el horario se libera.</p>
         {/* WCAG 2.2.1: el límite de 10 minutos se anuncia al empezar (polite, no interrumpe el título). */}
         <p className="sr-only" aria-live="polite" aria-atomic="true" data-testid="aviso-inicio">
@@ -61,6 +53,9 @@ export function CuentaRegresiva({
           {listo ? avisoTiempoRestante(restanteMs) : ''}
         </p>
       </div>
+      <p role="timer" aria-label={`Tiempo restante para pagar: ${texto}`} className={`font-display text-5xl font-bold tabular-nums sm:text-6xl ${critico ? 'text-danger-strong' : 'text-primary'}`} data-testid="cuenta-regresiva">
+        {texto}
+      </p>
     </div>
   );
 }

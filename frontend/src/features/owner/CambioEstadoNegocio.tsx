@@ -1,4 +1,3 @@
-import { Power, PowerOff } from 'lucide-react';
 import { useState } from 'react';
 import { useCambiarEstadoNegocio } from '../../api/owner';
 import type { EstadoNegocio } from '../../api/types';
@@ -39,7 +38,6 @@ export function CambioEstadoNegocio({ negocioId, nombre, estado }: { negocioId: 
         variante={deshabilitar ? 'peligro-borde' : 'acento'}
         tamanio="sm"
         onClick={() => setAbierto(true)}
-        icono={deshabilitar ? <PowerOff className="size-4" aria-hidden /> : <Power className="size-4" aria-hidden />}
       >
         {deshabilitar ? 'Deshabilitar' : 'Habilitar'}
       </Button>

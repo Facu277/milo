@@ -1,4 +1,3 @@
-import { BellRing, ChevronLeft, ChevronRight, Eye, Mail, MailOpen, ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useNotificaciones, useSimularRecordatorio } from '../../api/notificaciones';
@@ -61,7 +60,7 @@ export function BandejaPage() {
       ) : notificaciones.error ? (
         <ErrorAlert error={notificaciones.error} reintentar={() => void notificaciones.refetch()} />
       ) : lista.length === 0 ? (
-        <Vacio titulo="No hay emails en la bandeja." icono={MailOpen}>
+        <Vacio titulo="No hay emails en la bandeja.">
           Cuando se confirme, recuerde o cancele un turno, el email aparece acá.
         </Vacio>
       ) : (
@@ -84,7 +83,7 @@ export function BandejaPage() {
                       </span>
                       <span className="mt-2 block truncate text-md font-semibold">{n.asunto}</span>
                       <span className="block truncate text-sm text-primary/75">
-                        {n.destinatarioEmail} · {n.negocioNombre}
+                        {n.destinatarioEmail}, {n.negocioNombre}
                       </span>
                     </button>
                   </li>
@@ -92,14 +91,14 @@ export function BandejaPage() {
               })}
             </ul>
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-borde px-3 py-2 text-sm">
-              <Button variante="fantasma" tamanio="sm" disabled={pagina === 0} onClick={() => setPagina((p) => p - 1)} icono={<ChevronLeft className="size-4" aria-hidden />}>
+              <Button variante="fantasma" tamanio="sm" disabled={pagina === 0} onClick={() => setPagina((p) => p - 1)}>
                 Anterior
               </Button>
               <span className="text-center text-sm text-primary/75" aria-live="polite">
-                Página {(notificaciones.data?.pagina ?? 0) + 1} de {Math.max(1, notificaciones.data?.totalPaginas ?? 1)} · {notificaciones.data?.totalElementos ?? 0} emails
+                Página {(notificaciones.data?.pagina ?? 0) + 1} de {Math.max(1, notificaciones.data?.totalPaginas ?? 1)}, {notificaciones.data?.totalElementos ?? 0} emails
               </span>
               <Button variante="fantasma" tamanio="sm" disabled={pagina + 1 >= (notificaciones.data?.totalPaginas ?? 1)} onClick={() => setPagina((p) => p + 1)}>
-                Siguiente <ChevronRight className="size-4" aria-hidden />
+                Siguiente
               </Button>
             </div>
           </Card>
@@ -141,7 +140,7 @@ function DetalleEmail({ n, puedeAccionar, auditoria }: { n: Notificacion; puedeA
       ) : (
         <Alert tipo="info" titulo={auditoria ? 'Contenido oculto en modo auditoría' : 'Sin contenido'}>
           <span className="inline-flex items-center gap-1">
-            <ShieldAlert className="size-4" aria-hidden /> Solo se registran los metadatos del envío.
+Solo se registran los metadatos del envío.
           </span>
         </Alert>
       )}
@@ -155,7 +154,7 @@ function AccionesEmail({ acciones, habilitadas }: { acciones: AccionNotificacion
   return (
     <div className="space-y-3 border-t border-borde pt-4">
       <p className="flex items-center gap-2 text-lg font-bold">
-        <Mail className="size-5" aria-hidden /> Botones del email
+Botones del email
       </p>
       {acciones.map((a) => a.advertencia && (
         <p key={`adv-${a.tipo}`} className="rounded-control bg-danger-suave px-4 py-3 text-md font-semibold text-danger-strong">
@@ -171,7 +170,6 @@ function AccionesEmail({ acciones, habilitadas }: { acciones: AccionNotificacion
               variante={VARIANTE_ACCION[a.tipo] ?? 'secundario'}
               disabled={!habilitadas || !valida}
               onClick={() => valida && navigate(a.ruta)}
-              icono={a.tipo === 'VER_TURNO' ? <Eye className="size-4" aria-hidden /> : undefined}
             >
               {a.etiqueta}
             </Button>
@@ -187,13 +185,13 @@ function SimularRecordatorio() {
   const simular = useSimularRecordatorio();
   return (
     <div className="flex flex-col items-end gap-2">
-      <Button variante="primario" onClick={() => simular.mutate(undefined)} cargando={simular.isPending} icono={<BellRing className="size-4" aria-hidden />}>
+      <Button variante="primario" onClick={() => simular.mutate(undefined)} cargando={simular.isPending}>
         Simular disparo recordatorio 48 hs
       </Button>
       {/* La región vive desde el inicio: si se inserta junto con el texto, NVDA/JAWS pueden no anunciarlo. */}
       <p role="status" className="max-w-sm text-right text-sm text-primary/75">
         {simular.data &&
-          `Ventana evaluada: ${simular.data.candidatos} candidatos · ${simular.data.enviados} enviados · ${simular.data.omitidos} ya tenían recordatorio.`}
+          `Ventana evaluada: ${simular.data.candidatos} candidatos, ${simular.data.enviados} enviados, ${simular.data.omitidos} ya tenían recordatorio.`}
       </p>
       {simular.error ? <ErrorAlert error={simular.error} /> : null}
     </div>

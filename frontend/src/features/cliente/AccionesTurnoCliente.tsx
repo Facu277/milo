@@ -1,4 +1,3 @@
-import { AlertTriangle, CalendarClock, CreditCard, RotateCcw, XCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { Turno } from '../../api/types';
 import { Alert } from '../../components/ui/Alert';
@@ -49,7 +48,7 @@ export function AccionesTurnoCliente({ turno, conDetalle = true }: { turno: Turn
       <div className="flex flex-wrap items-center gap-2">
         <CuentaRegresiva compacto bloqueoExpiraEn={turno.bloqueoExpiraEn} desfaseMs={desfaseDe(turno.id)} />
         <Link to={`/checkout/${turno.id}`} className={clasesBoton('acento', 'sm')}>
-          <CreditCard className="size-4" aria-hidden /> Continuar pago
+Continuar pago
         </Link>
       </div>
     );
@@ -64,10 +63,10 @@ export function AccionesTurnoCliente({ turno, conDetalle = true }: { turno: Turn
         </Alert>
         <div className="flex flex-wrap gap-2">
           <Link to={`/mis-turnos/${turno.id}/reprogramar`} className={clasesBoton('acento', 'sm')}>
-            <CalendarClock className="size-4" aria-hidden /> Reprogramar sin cargo
+Reprogramar sin cargo
           </Link>
           <Link to={`/mis-turnos/${turno.id}/cancelar-con-reembolso`} className={clasesBoton('peligro-borde', 'sm')}>
-            <RotateCcw className="size-4" aria-hidden /> Cancelar y recibir reembolso del 100 %
+Cancelar y recibir reembolso del 100 %
           </Link>
         </div>
       </div>
@@ -86,22 +85,22 @@ export function AccionesTurnoCliente({ turno, conDetalle = true }: { turno: Turn
         {mostrarReprogramar &&
           (reprogramacion.habilitado ? (
             <Link to={`/mis-turnos/${turno.id}/reprogramar`} className={clasesBoton('secundario', 'sm')}>
-              <CalendarClock className="size-4" aria-hidden /> Reprogramar
+Reprogramar
             </Link>
           ) : (
             <button type="button" disabled className={clasesBoton('secundario', 'sm')} aria-describedby={`aviso-48-${turno.id}`}>
-              <CalendarClock className="size-4" aria-hidden /> Reprogramar
+Reprogramar
             </button>
           ))}
         {turno.cancelable && (
           <Link to={`/mis-turnos/${turno.id}/cancelar`} className={clasesBoton('peligro-borde', 'sm')}>
-            <XCircle className="size-4" aria-hidden /> Cancelar turno
+Cancelar turno
           </Link>
         )}
       </div>
       {mostrarReprogramar && reprogramacion.motivo === 'menos-de-48hs' && (
         <p id={`aviso-48-${turno.id}`} className="flex items-start gap-2 text-sm font-semibold text-warning-strong">
-          <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+
           {horas > 0
             ? `Faltan menos de ${HORAS_POLITICA_REPROGRAMACION} hs para el turno: ya no se puede reprogramar. Si cancelás, no se devuelve el dinero.`
             : 'El turno ya comenzó o pasó: no se puede reprogramar.'}

@@ -2,7 +2,6 @@ import { lazy, Suspense } from 'react';
 import { Link, Route, Routes } from 'react-router-dom';
 import { AppLayout } from '../components/layout/AppLayout';
 import { clasesBoton } from '../components/ui/clases';
-import { MapPinOff } from 'lucide-react';
 import { Card } from '../components/ui/Card';
 import { IlustracionMarca } from '../components/ui/Ilustracion';
 import { LoginPage } from '../features/auth/LoginPage';
@@ -101,7 +100,7 @@ export function AppRoutes() {
 function NoEncontrada() {
   return (
     <Card className="mx-auto flex max-w-lg flex-col items-center text-center">
-      <IlustracionMarca icono={MapPinOff} />
+      <IlustracionMarca />
       <h1 className="mt-4 text-3xl font-bold tracking-tight">Página no encontrada</h1>
       <p className="mt-2 text-md text-primary/75">La dirección no existe o cambió. Volvé al inicio para seguir.</p>
       <Link to="/" className={`${clasesBoton('acento')} mt-6`}>

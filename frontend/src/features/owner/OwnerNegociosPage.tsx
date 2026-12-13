@@ -1,4 +1,3 @@
-import { Building2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useOwnerNegocios } from '../../api/owner';
 import { EstadoNegocioBadge } from '../../components/ui/Badge';
@@ -12,7 +11,7 @@ export function OwnerNegociosPage() {
   return (
     <div>
       <PageHeader titulo="Negocios adheridos" descripcion="Acá ves todos los negocios de Milo. Tocá un nombre para ver el detalle, o usá “Deshabilitar” / “Habilitar” (te pedimos el motivo)." />
-      <EstadoConsulta consulta={negocios} vacio={<Vacio titulo="No hay negocios registrados." icono={Building2}>Cuando un negocio se registre, aparece acá.</Vacio>}>
+      <EstadoConsulta consulta={negocios} vacio={<Vacio titulo="No hay negocios registrados.">Cuando un negocio se registre, aparece acá.</Vacio>}>
         {(lista) => (
           <div className="md:overflow-x-auto md:rounded-card md:border md:border-borde md:bg-white md:shadow-card">
             <table role="table" className="tabla-apilada w-full text-md md:min-w-[52rem]">

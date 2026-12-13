@@ -1,4 +1,4 @@
-import { CalendarDays, Check, Clock, Users } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { useMemo } from 'react';
 import { useDisponibilidad, usePrestadores } from '../../api/publico';
 import type { SlotDisponible } from '../../api/types';
@@ -108,7 +108,7 @@ export function SelectorHorario({
     <div className="space-y-7">
       <fieldset className="min-w-0">
         <legend className="mb-3 flex items-center gap-3 text-lg font-bold">
-          {pasoInicial ? <NumeroPaso n={pasoInicial} /> : <Users className="size-5" aria-hidden />} ¿Quién te atiende?
+          {pasoInicial ? <NumeroPaso n={pasoInicial} /> : null} ¿Quién te atiende?
         </legend>
         {prestadores.isPending ? (
           <Cargando texto="Buscando prestadores…" />
@@ -140,7 +140,7 @@ export function SelectorHorario({
 
       <fieldset className="min-w-0">
         <legend className="mb-3 flex items-center gap-3 text-lg font-bold">
-          {pasoInicial ? <NumeroPaso n={pasoInicial + 1} /> : <CalendarDays className="size-5" aria-hidden />} Día
+          {pasoInicial ? <NumeroPaso n={pasoInicial + 1} /> : null} Día
         </legend>
         <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pt-1 pb-2" role="radiogroup" aria-label="Día">
           {proximos.map((f, i) => {
@@ -170,7 +170,7 @@ export function SelectorHorario({
 
       <section aria-labelledby="titulo-horarios">
         <h3 id="titulo-horarios" className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-lg font-bold">
-          <Clock className="size-5" aria-hidden /> Horarios libres {fecha && <span className="font-medium text-primary/75">· {formatFechaLarga(fecha)}</span>}
+          Horarios libres {fecha && <span className="font-medium text-primary/75">del {formatFechaLarga(fecha)}</span>}
         </h3>
         {!fecha ? (
           <p className="text-md text-primary/75">Elegí un día para ver los horarios.</p>
