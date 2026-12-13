@@ -105,3 +105,5 @@ y ajustado a la **paleta oficial de CLAUDE.md §5**, que tiene prioridad sobre l
   2. `turno-llenar`: la agenda del héroe del portal se completa turno por turno al cargar.
   3. `sello` + `trazo-check`: el turno confirmado se "sella" como Pagado tras el pago.
 - **Scroll:** al navegar (PUSH/REPLACE) la página vuelve arriba; en atrás/adelante (POP) se respeta el navegador.
+- **Cursor:** mano (`cursor: pointer`) en todo lo accionable (botones, radios, tabs, `summary`, `select`, archivos) desde `index.css`; `not-allowed` en lo deshabilitado. Tailwind v4 deja los `<button>` con el cursor por defecto.
+- **Elegir el día:** un solo calendario mensual en línea (`CalendarioDias`), en lugar de 14 botones y un campo de fecha aparte. Muestra 60 días reservables desde hoy; los días pasados o fuera de rango se ven tachados y no son opciones. Es un radio group: flechas (día/semana), Inicio/Fin y RePág/AvPág (mes). En ≥ lg, calendario y horarios van lado a lado. No filtra por disponibilidad: para eso haría falta un endpoint de "días con horarios libres" en el backend (decisión 2026-12-13: no tocar el backend por ahora).

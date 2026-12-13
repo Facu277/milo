@@ -180,6 +180,29 @@
   .sobre-oscuro :focus-visible {
     outline-color: var(--color-secondary);
   }
+  /*
+   * Cursor de mano en todo lo que se puede accionar. Tailwind v4 deja los <button> con el cursor
+   * por defecto: sin esto, las cuentas demo, los días y los horarios no parecían clickeables.
+   */
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  [role='radio']:not([aria-disabled='true']),
+  [role='tab']:not([aria-disabled='true']),
+  summary,
+  label[for],
+  select:not(:disabled),
+  input[type='checkbox']:not(:disabled),
+  input[type='radio']:not(:disabled),
+  input[type='date']:not(:disabled),
+  input[type='file']:not(:disabled),
+  input[type='file']::file-selector-button {
+    cursor: pointer;
+  }
+  button:disabled,
+  select:disabled,
+  input:disabled {
+    cursor: not-allowed;
+  }
   ::selection {
     background-color: color-mix(in srgb, var(--color-accent) 30%, transparent);
   }
