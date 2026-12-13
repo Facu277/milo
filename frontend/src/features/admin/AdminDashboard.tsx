@@ -1,4 +1,3 @@
-import { Banknote, CalendarCheck, Receipt, TrendingUp, Users } from 'lucide-react';
 import { useState } from 'react';
 import { useMetricasAdmin } from '../../api/admin';
 import { ESTADOS_TURNO, type MetricasAdmin } from '../../api/types';
@@ -63,9 +62,8 @@ function Tablero({ m }: { m: MetricasAdmin }) {
                 {variacion === null ? 'Sin período anterior para comparar' : `${variacion >= 0 ? '▲' : '▼'} ${formatPorcentaje(variacion)} vs. período anterior (${formatARS(e.facturacionPeriodoAnterior)})`}
               </span>
             }
-            icono={<Banknote className="size-5" aria-hidden />}
           />
-          <Stat etiqueta="Ticket promedio" valor={formatARS(e.ticketPromedio)} detalle={`${e.reservasFacturables} reservas facturables`} icono={<Receipt className="size-5" aria-hidden />} />
+          <Stat etiqueta="Ticket promedio" valor={formatARS(e.ticketPromedio)} detalle={`${e.reservasFacturables} reservas facturables`} />
           <Stat
             etiqueta="Retenido por cancelaciones"
             valor={formatARS(e.balanceCancelaciones.retenidoPorCancelacionesCliente)}
@@ -74,7 +72,7 @@ function Tablero({ m }: { m: MetricasAdmin }) {
           <Stat
             etiqueta="Reembolsado por emergencias"
             valor={formatARS(e.balanceCancelaciones.reembolsadoPorEmergencias)}
-            detalle={`${e.balanceCancelaciones.cantidadReembolsadas} reembolsos · balance ${formatARS(e.balanceCancelaciones.balanceNeto)}`}
+            detalle={`${e.balanceCancelaciones.cantidadReembolsadas} reembolsos, balance ${formatARS(e.balanceCancelaciones.balanceNeto)}`}
           />
         </div>
         <div className="grid gap-4 lg:grid-cols-3">
@@ -106,7 +104,7 @@ function Tablero({ m }: { m: MetricasAdmin }) {
           Operativa
         </h2>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <Stat etiqueta="Turnos del período" valor={o.totalTurnos} icono={<CalendarCheck className="size-5" aria-hidden />} />
+          <Stat etiqueta="Turnos del período" valor={o.totalTurnos} />
           <Stat etiqueta="Tasa de cancelación" valor={formatPorcentaje(o.tasaCancelacion)} />
           <Stat etiqueta="Tasa de reprogramación" valor={formatPorcentaje(o.tasaReprogramacion)} />
           <Stat etiqueta="Esperando decisión del cliente" valor={o.esperandoDecisionCliente} detalle="Cancelados por emergencia sin respuesta" />
@@ -159,9 +157,9 @@ function Tablero({ m }: { m: MetricasAdmin }) {
           Clientes
         </h2>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <Stat etiqueta="Atendidos" valor={c.clientesAtendidos} detalle={`${c.nuevos} nuevos · ${c.recurrentes} recurrentes`} icono={<Users className="size-5" aria-hidden />} />
+          <Stat etiqueta="Atendidos" valor={c.clientesAtendidos} detalle={`${c.nuevos} nuevos, ${c.recurrentes} recurrentes`} />
           <Stat etiqueta="En cartera" valor={c.clientesEnCartera} />
-          <Stat etiqueta="Retención" valor={formatPorcentaje(c.tasaRetencion)} detalle={`${c.clientesRetenidos} con 2+ turnos finalizados`} icono={<TrendingUp className="size-5" aria-hidden />} />
+          <Stat etiqueta="Retención" valor={formatPorcentaje(c.tasaRetencion)} detalle={`${c.clientesRetenidos} con 2+ turnos finalizados`} />
         </div>
         <div className="grid gap-4 lg:grid-cols-2">
           <Card>
@@ -175,7 +173,7 @@ function Tablero({ m }: { m: MetricasAdmin }) {
         </div>
       </section>
       <p className="text-sm text-primary/75">
-        Período {m.desde} a {m.hasta} · generado {formatFechaHora(m.generadoEn)}
+        Período {m.desde} a {m.hasta}, generado {formatFechaHora(m.generadoEn)}
       </p>
     </div>
   );

@@ -1,4 +1,3 @@
-import { ShieldAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
 import type { Rol } from '../api/types';
@@ -21,11 +20,8 @@ export function RequiereRol({ roles, children }: { roles: Rol[]; children?: Reac
 
 function SinPermiso({ inicio }: { inicio: string }) {
   return (
-    <Card className="mx-auto flex max-w-lg flex-col items-center text-center">
-      <span aria-hidden className="flex size-20 items-center justify-center rounded-full bg-danger/10">
-        <ShieldAlert className="size-10 text-danger-strong" />
-      </span>
-      <h1 className="mt-4 text-3xl font-bold tracking-tight">No tenés permisos para ver esta sección</h1>
+    <Card className="mx-auto flex max-w-lg flex-col items-start border-l-4 border-l-danger">
+      <h1 className="text-3xl font-bold">No tenés permisos para ver esta sección</h1>
       <p className="mt-2 text-md text-primary/75">Tu rol no tiene acceso a esta pantalla. Volvé a tu panel para seguir.</p>
       <Link to={inicio} className={`${clasesBoton('acento')} mt-6`}>
         Ir a mi panel

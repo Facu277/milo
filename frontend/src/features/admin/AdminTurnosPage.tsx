@@ -1,4 +1,3 @@
-import { BellRing, CalendarPlus, CheckCheck, Play, Repeat, XCircle } from 'lucide-react';
 import { useState } from 'react';
 import { useAccionTurnoAdmin, useAdminEmpleados, useAdminServicios, useAdminTurnos, useCartera, useCrearTurnoManual, type FiltroTurnosAdmin } from '../../api/admin';
 import { useAuth } from '../../auth/useAuth';
@@ -43,7 +42,7 @@ export function AdminTurnosPage() {
         titulo="Turnos del negocio"
         descripcion="Acá ves la agenda de todo el negocio. Filtrá por fecha, prestador o estado, y usá los botones de cada turno para iniciarlo, reasignarlo o cancelarlo."
         acciones={
-          <Button variante="acento" onClick={() => setDialogo({ tipo: 'manual' })} icono={<CalendarPlus className="size-5" aria-hidden />}>
+          <Button variante="acento" onClick={() => setDialogo({ tipo: 'manual' })}>
             Turno manual
           </Button>
         }
@@ -96,7 +95,7 @@ export function AdminTurnosPage() {
                     <td role="cell" className="px-5 py-4">
                       <p className="text-lg font-bold md:text-md">{formatFechaCorta(t.fecha)}</p>
                       <p className="text-sm text-primary/75">
-                        {formatHora(t.horaInicio)}–{formatHora(t.horaFin)} · {t.codigoReserva}
+                        {formatHora(t.horaInicio)}–{formatHora(t.horaFin)}, {t.codigoReserva}
                       </p>
                     </td>
                     <td role="cell" data-etiqueta="Servicio" className="px-3 py-4">{t.servicioNombre}</td>
@@ -117,22 +116,22 @@ export function AdminTurnosPage() {
                       <div className="flex flex-wrap justify-end gap-2">
                         {t.estado === 'CONFIRMADO' && !t.esperandoDecisionCliente && (
                           <>
-                            <Button tamanio="sm" variante="secundario" disabled={accion.isPending} onClick={() => accion.mutate({ turnoId: t.id, accion: 'en-curso' })} icono={<Play className="size-4" aria-hidden />}>
+                            <Button tamanio="sm" variante="secundario" disabled={accion.isPending} onClick={() => accion.mutate({ turnoId: t.id, accion: 'en-curso' })}>
                               Iniciar
                             </Button>
-                            <Button tamanio="sm" variante="secundario" onClick={() => setDialogo({ tipo: 'reasignar', turno: t })} icono={<Repeat className="size-4" aria-hidden />}>
+                            <Button tamanio="sm" variante="secundario" onClick={() => setDialogo({ tipo: 'reasignar', turno: t })}>
                               Reasignar
                             </Button>
-                            <Button tamanio="sm" variante="secundario" disabled={recordatorio.isPending} onClick={() => enviarRecordatorio(t)} icono={<BellRing className="size-4" aria-hidden />}>
+                            <Button tamanio="sm" variante="secundario" disabled={recordatorio.isPending} onClick={() => enviarRecordatorio(t)}>
                               Recordatorio 48 hs
                             </Button>
-                            <Button tamanio="sm" variante="peligro-borde" onClick={() => setDialogo({ tipo: 'cancelar', turno: t })} icono={<XCircle className="size-4" aria-hidden />}>
+                            <Button tamanio="sm" variante="peligro-borde" onClick={() => setDialogo({ tipo: 'cancelar', turno: t })}>
                               Cancelar
                             </Button>
                           </>
                         )}
                         {t.estado === 'EN_CURSO' && (
-                          <Button tamanio="sm" variante="acento" disabled={accion.isPending} onClick={() => accion.mutate({ turnoId: t.id, accion: 'finalizar' })} icono={<CheckCheck className="size-4" aria-hidden />}>
+                          <Button tamanio="sm" variante="acento" disabled={accion.isPending} onClick={() => accion.mutate({ turnoId: t.id, accion: 'finalizar' })}>
                             Finalizar
                           </Button>
                         )}
@@ -284,7 +283,7 @@ function TurnoManualModal({ onCerrar }: { onCerrar: () => void }) {
           .filter((s) => s.activo)
           .map((s) => (
             <option key={s.id} value={s.id}>
-              {s.nombre} · {formatARS(s.montoArs)}
+              {s.nombre}, {formatARS(s.montoArs)}
             </option>
           ))}
       </Select>

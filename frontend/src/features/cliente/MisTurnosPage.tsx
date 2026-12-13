@@ -1,4 +1,3 @@
-import { CalendarHeart, CalendarPlus, MapPin } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useMisTurnos } from '../../api/cliente';
 import type { Turno } from '../../api/types';
@@ -31,7 +30,7 @@ export function MisTurnosPage() {
         descripcion="Acá ves tus reservas en todos los negocios de Milo. Tocá “Ver detalle” para reprogramar o cancelar un turno."
         acciones={
           <Link to="/" className={clasesBoton('acento')}>
-            <CalendarPlus className="size-5" aria-hidden /> Reservar otro turno
+Reservar otro turno
           </Link>
         }
       />
@@ -40,10 +39,9 @@ export function MisTurnosPage() {
         vacio={
           <Vacio
             titulo="Todavía no tenés turnos."
-            icono={CalendarHeart}
             accion={
               <Link to="/" className={clasesBoton('acento')}>
-                <CalendarPlus className="size-5" aria-hidden /> Reservá el primero
+Reservá el primero
               </Link>
             }
           >
@@ -104,15 +102,15 @@ function TarjetaTurno({ turno }: { turno: Turno }) {
             <EstadoTurnoBadge estado={turno.estado} esperandoDecision={turno.esperandoDecisionCliente} />
           </div>
           <p className="text-md text-primary/75">
-            {turno.negocioNombre} · con {turno.empleadoNombre}
+            {turno.negocioNombre}, con {turno.empleadoNombre}
           </p>
         </div>
       </div>
       <p className="text-md">
-        {capitalizar(formatFechaLarga(turno.fecha))} · {formatHora(turno.horaInicio)} hs · <strong>{formatARS(turno.montoArs)}</strong>
+        {capitalizar(formatFechaLarga(turno.fecha))}, {formatHora(turno.horaInicio)} hs, <strong>{formatARS(turno.montoArs)}</strong>
       </p>
       <p className="flex items-start gap-2 text-sm text-primary/75">
-        <MapPin className="mt-0.5 size-4 shrink-0 text-secondary-strong" aria-hidden />
+
         {turno.lugar}
       </p>
       <p className="text-xs text-primary/75">

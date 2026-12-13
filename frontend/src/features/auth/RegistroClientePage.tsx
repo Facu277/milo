@@ -1,4 +1,3 @@
-import { UserPlus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useRegistroCliente } from '../../api/auth';
@@ -64,7 +63,7 @@ export function RegistroClientePage() {
         <Input etiqueta="Contraseña" type="password" required autoComplete="new-password" value={form.password} onChange={set('password')} error={errorApi?.errorDe('password')} ayuda="Entre 8 y 72 caracteres." minLength={8} maxLength={72} />
         <ConsentimientoLey25326 checked={acepto} onChange={(v) => { setAcepto(v); if (v) setErrorConsentimiento(undefined); }} error={errorConsentimiento ?? errorApi?.errorDe('aceptoLey25326')} />
         <ErrorAlert error={registro.error} titulo="No pudimos crear tu cuenta" />
-        <Button type="submit" variante="acento" tamanio="lg" className="w-full" cargando={registro.isPending} icono={<UserPlus className="size-5" aria-hidden />}>
+        <Button type="submit" variante="acento" tamanio="lg" className="w-full" cargando={registro.isPending}>
           Crear cuenta
         </Button>
         <p className="text-md text-primary/75">

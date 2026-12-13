@@ -1,4 +1,3 @@
-import { Contact, Save, UserRound } from 'lucide-react';
 import { useState } from 'react';
 import { useCartera, useClienteCartera, useGuardarNotas } from '../../api/admin';
 import type { ClienteCarteraDetalle } from '../../api/types';
@@ -20,7 +19,7 @@ export function AdminClientesPage() {
   return (
     <div>
       <PageHeader titulo="Cartera de clientes" descripcion="Acá están los clientes que confirmaron al menos un turno en tu negocio. Tocá uno para ver su historial y tus notas; sus datos son solo para gestionar reservas." />
-      <EstadoConsulta consulta={cartera} vacio={<Vacio titulo="Todavía no tenés clientes en tu cartera." icono={Contact}>Se suman cuando confirman su primer turno.</Vacio>}>
+      <EstadoConsulta consulta={cartera} vacio={<Vacio titulo="Todavía no tenés clientes en tu cartera.">Se suman cuando confirman su primer turno.</Vacio>}>
         {(lista) => {
           const q = busqueda.trim().toLowerCase();
           const filtrados = q ? lista.filter((c) => `${c.nombreCompleto} ${c.email ?? ''} ${c.telefono ?? ''}`.toLowerCase().includes(q)) : lista;
@@ -42,7 +41,7 @@ export function AdminClientesPage() {
                           {c.anonimizado && <Badge>Anonimizado</Badge>}
                         </span>
                         <span className="block text-sm text-primary/75">
-                          {c.totalTurnos} turnos · último {c.ultimoTurno ? formatFechaCorta(c.ultimoTurno) : '—'}
+                          {c.totalTurnos} turnos, último {c.ultimoTurno ? formatFechaCorta(c.ultimoTurno) : '—'}
                         </span>
                       </button>
                     </li>
@@ -52,7 +51,7 @@ export function AdminClientesPage() {
               </Card>
               <div>
                 {!seleccion ? (
-                  <Vacio titulo="Elegí un cliente para ver su historial y notas." icono={UserRound}>Tocá un nombre de la lista.</Vacio>
+                  <Vacio titulo="Elegí un cliente para ver su historial y notas.">Tocá un nombre de la lista.</Vacio>
                 ) : (
                   <EstadoConsulta consulta={detalle}>{(d) => <DetalleCliente key={d.cliente.clienteId} detalle={d} />}</EstadoConsulta>
                 )}
@@ -75,20 +74,17 @@ function DetalleCliente({ detalle }: { detalle: ClienteCarteraDetalle }) {
     <div className="space-y-4">
       <Card>
         <div className="flex items-start gap-3">
-          <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-linear-to-br from-accent/25 to-secondary/20">
-            <UserRound className="size-6" aria-hidden />
-          </span>
           <div className="min-w-0 text-md">
             <p className="text-2xl font-bold">{cliente.nombreCompleto}</p>
             {cliente.anonimizado ? (
               <p className="text-primary/75">El cliente ejerció su derecho de supresión: sus datos de contacto y notas ya no están disponibles.</p>
             ) : (
               <p className="break-words text-primary/80">
-                {cliente.email} · {cliente.telefono}
+                {cliente.email}, {cliente.telefono}
               </p>
             )}
             <p className="text-sm text-primary/75">
-              Cliente desde {formatFechaHora(cliente.primerTurnoAt)} · {cliente.totalTurnos} turnos
+              Cliente desde {formatFechaHora(cliente.primerTurnoAt)}, {cliente.totalTurnos} turnos
             </p>
           </div>
         </div>
@@ -112,7 +108,6 @@ function DetalleCliente({ detalle }: { detalle: ClienteCarteraDetalle }) {
             variante="primario"
             cargando={guardar.isPending}
             onClick={() => guardar.mutate({ clienteId: cliente.clienteId, notasInternas: notas.trim() || null }, { onSuccess: () => setGuardado(true) })}
-            icono={<Save className="size-4" aria-hidden />}
           >
             Guardar notas
           </Button>
@@ -152,7 +147,7 @@ function DetalleCliente({ detalle }: { detalle: ClienteCarteraDetalle }) {
                       <EstadoTurnoBadge estado={h.estado} />
                       {h.canceladoPor && (
                         <p className="mt-1 text-sm text-primary/75">
-                          Por {ETIQUETA_CANCELADO_POR[h.canceladoPor]} · {h.reembolsado ? 'reembolsado' : 'sin reembolso'}
+                          Por {ETIQUETA_CANCELADO_POR[h.canceladoPor]}, {h.reembolsado ? 'reembolsado' : 'sin reembolso'}
                         </p>
                       )}
                     </td>

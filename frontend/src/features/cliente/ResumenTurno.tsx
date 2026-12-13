@@ -1,4 +1,3 @@
-import { MapPin } from 'lucide-react';
 import type { Turno } from '../../api/types';
 import { EstadoTurnoBadge } from '../../components/ui/Badge';
 import { Card } from '../../components/ui/Card';
@@ -25,7 +24,7 @@ export function ResumenTurno({ turno, titulo = 'Detalle del turno' }: { turno: T
         </Fila>
         <Fila etiqueta="Lugar">
           <span className="flex items-start gap-1">
-            <MapPin className="mt-1 size-4 shrink-0 text-secondary-strong" aria-hidden />
+
             {turno.lugar}
           </span>
         </Fila>

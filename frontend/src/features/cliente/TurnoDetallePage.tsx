@@ -1,4 +1,3 @@
-import { ArrowLeft, RotateCcw, XCircle } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useCancelarConReembolso, useCancelarTurno, useMiTurno } from '../../api/cliente';
@@ -42,7 +41,7 @@ export function TurnoDetallePage({ accion = 'ver' }: { accion?: 'ver' | 'cancela
       <PageHeader
         antes={
           <Link to="/mis-turnos" className="inline-flex min-h-11 items-center gap-2 rounded-control text-md font-semibold text-secondary-strong hover:underline">
-            <ArrowLeft className="size-5" aria-hidden /> Mis turnos
+Mis turnos
           </Link>
         }
         titulo={`Turno ${t.codigoReserva}`}
@@ -90,7 +89,7 @@ function DialogoCancelar({ turno, onCerrar }: { turno: Turno; onCerrar: () => vo
           <Button variante="secundario" onClick={onCerrar}>
             Volver
           </Button>
-          <Button variante="peligro" disabled={!acepto} cargando={cancelar.isPending} onClick={confirmar} icono={<XCircle className="size-4" aria-hidden />}>
+          <Button variante="peligro" disabled={!acepto} cargando={cancelar.isPending} onClick={confirmar}>
             Cancelar definitivamente
           </Button>
         </>
@@ -142,7 +141,7 @@ function DialogoReembolso({ turno, onCerrar }: { turno: Turno; onCerrar: () => v
           <Button variante="secundario" onClick={onCerrar}>
             Volver
           </Button>
-          <Button variante="acento" cargando={reembolso.isPending} onClick={confirmar} icono={<RotateCcw className="size-4" aria-hidden />}>
+          <Button variante="acento" cargando={reembolso.isPending} onClick={confirmar}>
             Confirmar reembolso
           </Button>
         </>

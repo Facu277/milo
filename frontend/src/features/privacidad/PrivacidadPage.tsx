@@ -1,5 +1,4 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Download, PencilLine, ShieldCheck, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useExportarDatos, useRectificar, useSuprimir } from '../../api/cliente';
@@ -57,12 +56,12 @@ function SeccionAcceso({ datos }: { datos: ExportacionDatos }) {
     <Card>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="flex items-center gap-3 text-2xl font-bold">
-            <span aria-hidden className="flex size-10 items-center justify-center rounded-full bg-accent/15"><ShieldCheck className="size-5 text-accent-strong" /></span> Acceso a tus datos
+          <h2 className="text-2xl font-bold">
+            Acceso a tus datos
           </h2>
           <p className="mt-1 text-md text-primary/75">Todo lo que Milo y los negocios guardan sobre vos. Generado el {formatFechaHora(datos.generadoEn)}.</p>
         </div>
-        <Button variante="primario" onClick={() => descargarJson(datos)} icono={<Download className="size-4" aria-hidden />}>
+        <Button variante="primario" onClick={() => descargarJson(datos)}>
           Exportar (JSON)
         </Button>
       </div>
@@ -162,8 +161,8 @@ function SeccionRectificar({ titular }: { titular: DatosPersonales }) {
 
   return (
     <Card>
-      <h2 className="flex items-center gap-3 text-2xl font-bold">
-        <span aria-hidden className="flex size-10 items-center justify-center rounded-full bg-secondary/15"><PencilLine className="size-5 text-secondary-strong" /></span> Rectificar mis datos
+      <h2 className="text-2xl font-bold">
+        Rectificar mis datos
       </h2>
       <p className="mt-1 text-md text-primary/75">Cambiá lo que necesites y tocá “Guardar cambios”.</p>
       <form onSubmit={onSubmit} className="mt-5 grid gap-5 sm:grid-cols-2" noValidate>
@@ -229,15 +228,15 @@ function SeccionSuprimir() {
 
   return (
     <Card className="border-danger/40">
-      <h2 className="flex items-center gap-3 text-2xl font-bold text-danger-strong">
-        <span aria-hidden className="flex size-10 items-center justify-center rounded-full bg-danger/10"><Trash2 className="size-5" /></span> Suprimir mis datos
+      <h2 className="text-2xl font-bold text-danger-strong">
+        Suprimir mis datos
       </h2>
       <p className="mt-2 text-md">
         Anonimizamos tu cuenta de forma <strong>irreversible</strong>: se borran tu nombre, email, teléfono, DNI y las notas internas de los negocios. Solo se conservan los registros contables
         disociados de los turnos abonados. No vas a poder volver a ingresar con esta cuenta.
       </p>
       <p className="mt-2 text-md text-primary/75">Si tenés turnos confirmados o en curso que aún no terminaron, primero cancelalos, reprogramalos o esperá a que finalicen.</p>
-      <Button variante="peligro-borde" className="mt-4" onClick={() => setAbierto(true)} icono={<Trash2 className="size-4" aria-hidden />}>
+      <Button variante="peligro-borde" className="mt-4" onClick={() => setAbierto(true)}>
         Solicitar supresión
       </Button>
       <Modal

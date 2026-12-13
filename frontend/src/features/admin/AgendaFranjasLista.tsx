@@ -1,4 +1,3 @@
-import { Pencil, Trash2 } from 'lucide-react';
 import type { AgendaFranja } from '../../api/types';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
@@ -42,12 +41,12 @@ export function AgendaFranjasLista({
                   </p>
                   {mostrarEmpleado && <p className="text-sm font-semibold">{f.empleadoNombre}</p>}
                   <p className="text-sm text-primary/75">
-                    {f.servicioNombre ?? 'Todos sus servicios'} · {f.duracionEfectivaMinutos ? `${f.duracionEfectivaMinutos} min` : 'según servicio'} · intervalo {f.intervaloMinutos} min
+                    {f.servicioNombre ?? 'Todos sus servicios'}, {f.duracionEfectivaMinutos ? `${f.duracionEfectivaMinutos} min` : 'según servicio'}, intervalo {f.intervaloMinutos} min
                   </p>
                 </div>
                 <div className="flex shrink-0 gap-1">
                   <Button variante="fantasma" tamanio="sm" aria-label={`Editar franja de ${DIAS_SEMANA[f.diaSemana]} ${formatHora(f.horaInicio)}`} onClick={() => onEditar(f)}>
-                    <Pencil className="size-4" aria-hidden />
+                    Editar
                   </Button>
                   <Button
                     variante="fantasma"
@@ -57,7 +56,7 @@ export function AgendaFranjasLista({
                     aria-label={`Eliminar franja de ${DIAS_SEMANA[f.diaSemana]} ${formatHora(f.horaInicio)}`}
                     onClick={() => onEliminar(f)}
                   >
-                    <Trash2 className="size-4" aria-hidden />
+                    Eliminar
                   </Button>
                 </div>
               </li>

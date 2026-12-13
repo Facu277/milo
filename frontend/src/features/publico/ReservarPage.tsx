@@ -1,4 +1,4 @@
-import { ArrowLeft, CalendarCheck, Check, Clock, LogIn, MapPin, Phone } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useReservar } from '../../api/cliente';
@@ -113,7 +113,7 @@ export function ReservarPage() {
 
       <header className="space-y-3">
         <Link to="/" className="inline-flex min-h-11 items-center gap-2 rounded-control text-md font-semibold text-secondary-strong hover:underline">
-          <ArrowLeft className="size-5" aria-hidden /> Ver otros negocios
+Ver otros negocios
         </Link>
         <div>
           <p className="text-sm font-semibold text-accent-strong">{n.rubro}</p>
@@ -123,14 +123,14 @@ export function ReservarPage() {
         </div>
         <div className="flex flex-wrap gap-x-6 gap-y-2 text-md">
           <p className="flex items-start gap-2">
-            <MapPin className="mt-1 size-5 shrink-0 text-secondary-strong" aria-hidden />
+
             <span>
               <strong>Atención presencial en el local:</strong> {n.direccionLocal}
             </span>
           </p>
           {n.telefono && (
             <p className="flex items-center gap-2">
-              <Phone className="size-5 text-secondary-strong" aria-hidden />
+
               {n.telefono}
             </p>
           )}
@@ -176,7 +176,7 @@ export function ReservarPage() {
                       {s.descripcion && <span className="mt-1 block text-sm text-primary/75">{s.descripcion}</span>}
                       <span className="mt-3 flex items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1.5 text-sm font-medium text-primary/75">
-                          <Clock className="size-4" aria-hidden />
+
                           {s.duracionMinutos ? `${s.duracionMinutos} min` : 'Duración según el prestador'}
                         </span>
                         {activo && (
@@ -235,7 +235,7 @@ export function ReservarPage() {
             <dl className="mt-4 space-y-3 text-md">
               <FilaResumen etiqueta="Servicio" valor={servicio?.nombre} />
               <FilaResumen etiqueta="Prestador" valor={empleadoId ? prestador?.nombreCompleto : 'Cualquiera disponible'} />
-              <FilaResumen etiqueta="Día y hora" valor={fecha && hora ? `${capitalizar(formatFechaLarga(fecha))} · ${formatHora(hora)} hs` : undefined} />
+              <FilaResumen etiqueta="Día y hora" valor={fecha && hora ? `${capitalizar(formatFechaLarga(fecha))}, ${formatHora(hora)} hs` : undefined} />
               <FilaResumen etiqueta="Lugar" valor={n.direccionLocal} />
               <div className="border-t border-borde pt-3">
                 <dt className="text-sm font-semibold text-primary/75">Total a pagar</dt>
@@ -258,12 +258,12 @@ export function ReservarPage() {
             <div className="mt-5">
               {!usuario ? (
                 <Link to="/login" state={{ desde: `${location.pathname}${location.search}` }} className={`${clasesBoton('primario', 'lg')} w-full`}>
-                  <LogIn className="size-5" aria-hidden />
+
                   Ingresá para reservar
                 </Link>
               ) : puedeReservar ? (
                 <>
-                  <Button variante="acento" tamanio="lg" className="w-full" disabled={!servicioId || !fecha || !hora} cargando={reservar.isPending} onClick={confirmar} icono={<CalendarCheck className="size-5" aria-hidden />}>
+                  <Button variante="acento" tamanio="lg" className="w-full" disabled={!servicioId || !fecha || !hora} cargando={reservar.isPending} onClick={confirmar}>
                     Reservar y pagar
                   </Button>
                   {!hora && <p className="mt-2 text-center text-sm text-primary/75">Elegí un horario para continuar.</p>}

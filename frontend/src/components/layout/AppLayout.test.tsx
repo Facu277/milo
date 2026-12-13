@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { sessionStore } from '../../auth/session';
 import { expectSinViolaciones } from '../../test/axe';
 import { iniciarSesionComo, renderConProveedores } from '../../test/utils';
@@ -64,5 +64,22 @@ describe('<AppLayout /> — navegación por rol', () => {
     expect(screen.getByRole('contentinfo')).toBeInTheDocument();
     expect(screen.getAllByRole('navigation').map((n) => n.getAttribute('aria-label'))).toEqual(['Principal', 'Accesos rápidos']);
     await expectSinViolaciones();
+  });
+});
+
+describe('<AppLayout /> — scroll al cambiar de vista', () => {
+  afterEach(() => {
+    sessionStore.cerrar();
+    vi.restoreAllMocks();
+  });
+
+  it('al navegar a otra sección la página vuelve arriba (no conserva el eje Y de la vista anterior)', async () => {
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    iniciarSesionComo('CLIENTE');
+    renderLayout('/mis-turnos');
+    scrollTo.mockClear();
+    const principal = screen.getByRole('navigation', { name: 'Principal' });
+    await userEvent.click(within(principal).getByRole('link', { name: 'Emails' }));
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0, left: 0, behavior: 'instant' });
   });
 });

@@ -4,7 +4,7 @@ import { Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Disponibilidad, NegocioPublico, ServicioPublico } from '../../api/types';
 import { sessionStore } from '../../auth/session';
-import { hoyArgentina } from '../../lib/format';
+import { formatFechaLarga, hoyArgentina, sumarDias } from '../../lib/format';
 import { iniciarSesionComo, renderConProveedores, stubGet } from '../../test/utils';
 import { ReservarPage } from './ReservarPage';
 
@@ -80,6 +80,9 @@ describe('<ReservarPage /> — grupos de opciones con roving tabindex (ARIA APG 
     within(grupo('Servicio')).getByRole('radio', { name: /corte clásico/i }).focus();
     await userEvent.tab();
     expect(within(grupo('Prestador')).getByRole('radio', { name: /lucas sosa/i })).toHaveFocus();
+    // El calendario tiene su navegación de meses ("Mes anterior" está deshabilitado en el mes actual).
+    await userEvent.tab();
+    expect(screen.getByRole('button', { name: 'Mes siguiente' })).toHaveFocus();
     await userEvent.tab();
     expect(within(grupo('Día')).getByRole('radio', { name: /^Hoy, / })).toHaveFocus();
   });
@@ -104,9 +107,10 @@ describe('<ReservarPage /> — grupos de opciones con roving tabindex (ARIA APG 
     const hoyRadio = await screen.findByRole('radio', { name: /^Hoy, / });
     hoyRadio.focus();
     await userEvent.keyboard('{ArrowRight}');
-    const dias = within(grupo('Día')).getAllByRole('radio');
-    expect(dias[1]).toHaveFocus();
-    await waitFor(() => expect(dias[1]).toHaveAttribute('aria-checked', 'true'));
+    // Mañana puede caer en el mes siguiente: el calendario cambia de mes y lo enfoca igual.
+    const manana = await within(grupo('Día')).findByRole('radio', { name: formatFechaLarga(sumarDias(hoy, 1)) });
+    await waitFor(() => expect(manana).toHaveFocus());
+    await waitFor(() => expect(manana).toHaveAttribute('aria-checked', 'true'));
     await userEvent.keyboard('{End}');
     const ultimo = within(grupo('Día')).getAllByRole('radio').at(-1)!;
     expect(ultimo).toHaveFocus();

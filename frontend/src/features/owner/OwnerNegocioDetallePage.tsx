@@ -1,4 +1,3 @@
-import { ArrowLeft, MapPin } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { useOwnerNegocio } from '../../api/owner';
 import { ESTADOS_TURNO } from '../../api/types';
@@ -20,7 +19,7 @@ export function OwnerNegocioDetallePage() {
             <PageHeader
               antes={
                 <Link to="/owner/negocios" className="inline-flex min-h-11 items-center gap-2 rounded-control text-md font-semibold text-secondary-strong hover:underline">
-                  <ArrowLeft className="size-5" aria-hidden /> Negocios
+Negocios
                 </Link>
               }
               titulo={n.nombre}
@@ -45,10 +44,10 @@ export function OwnerNegocioDetallePage() {
               <Card className="space-y-2 text-md">
                 <h2 className="mb-2 text-xl font-bold">Datos</h2>
                 <p className="flex items-start gap-1">
-                  <MapPin className="mt-1 size-4 shrink-0 text-secondary-strong" aria-hidden /> {n.direccionLocal}
+{n.direccionLocal}
                 </p>
                 {n.descripcion && <p>{n.descripcion}</p>}
-                <p>Teléfono: {n.telefono ?? '—'} · Email: {n.email ?? '—'}</p>
+                <p>Teléfono: {n.telefono ?? '—'}, Email: {n.email ?? '—'}</p>
                 <p>Empleados declarados: {n.cantidadEmpleados}</p>
                 <p>Duración de servicios: {n.duracionDefinidaPorAdmin ? 'fija por el admin' : 'flexible por empleado'}</p>
                 <p>Consentimiento Ley 25.326: {formatFechaHora(n.fechaConsentimiento)}</p>
@@ -65,7 +64,7 @@ export function OwnerNegocioDetallePage() {
                     <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
                       <span className="min-w-0">
                         <span className="font-semibold">{e.nombreCompleto}</span>
-                        <span className="block break-words text-sm text-primary/75">{e.email} · {e.especializacion ?? 'sin especialización'}</span>
+                        <span className="block break-words text-sm text-primary/75">{e.email}, {e.especializacion ?? 'sin especialización'}</span>
                       </span>
                       <span className="flex gap-1">
                         <Badge>{e.rol}</Badge>

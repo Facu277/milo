@@ -1,4 +1,3 @@
-import { Store } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useRegistroNegocio } from '../../api/auth';
@@ -116,7 +115,7 @@ export function RegistroNegocioPage() {
         <Alert tipo="info">Después del alta vas a poder cargar servicios, tu equipo y sus agendas desde el panel de administración.</Alert>
         <ConsentimientoLey25326 contexto="negocio" checked={acepto} onChange={(v) => { setAcepto(v); if (v) setErrorConsentimiento(undefined); }} error={errorConsentimiento ?? errorApi?.errorDe('aceptoLey25326')} />
         <ErrorAlert error={registro.error} titulo="No pudimos registrar el negocio" />
-        <Button type="submit" variante="acento" tamanio="lg" className="w-full" cargando={registro.isPending} icono={<Store className="size-5" aria-hidden />}>
+        <Button type="submit" variante="acento" tamanio="lg" className="w-full" cargando={registro.isPending}>
           Registrar negocio
         </Button>
         <ClausulaAaip />

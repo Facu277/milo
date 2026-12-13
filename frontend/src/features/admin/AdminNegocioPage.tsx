@@ -1,4 +1,3 @@
-import { Save } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useActualizarNegocio, useNegocioConfig } from '../../api/admin';
@@ -78,7 +77,7 @@ function FormNegocio({ config }: { config: NegocioConfiguracion }) {
           Estado: <EstadoNegocioBadge estado={config.estado} />
         </p>
         <p className="text-sm text-primary/75">
-          Consentimiento Ley 25.326 otorgado el {formatFechaHora(config.fechaConsentimiento)} · alta {formatFechaHora(config.createdAt)}
+          Consentimiento Ley 25.326 otorgado el {formatFechaHora(config.fechaConsentimiento)}, alta {formatFechaHora(config.createdAt)}
         </p>
       </Card>
       <Card className="grid gap-5 sm:grid-cols-2">
@@ -131,7 +130,7 @@ function FormNegocio({ config }: { config: NegocioConfiguracion }) {
       {guardado && <Alert tipo="exito">Cambios guardados.</Alert>}
       {e && <Alert tipo="peligro">{e.message}</Alert>}
       <div className="flex justify-end">
-        <Button type="submit" variante="acento" tamanio="lg" cargando={actualizar.isPending} textoCargando="Guardando…" icono={<Save className="size-5" aria-hidden />}>
+        <Button type="submit" variante="acento" tamanio="lg" cargando={actualizar.isPending} textoCargando="Guardando…">
           Guardar configuración
         </Button>
       </div>

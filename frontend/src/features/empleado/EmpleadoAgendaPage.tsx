@@ -1,4 +1,3 @@
-import { AlertOctagon, CalendarCheck, CheckCheck, MapPin, Play } from 'lucide-react';
 import { useState } from 'react';
 import { useAccionTurnoPrestador, useMisTurnosPrestador } from '../../api/empleado';
 import { ESTADOS_TURNO, type EstadoTurno, type Turno } from '../../api/types';
@@ -46,7 +45,7 @@ export function EmpleadoAgendaPage() {
         </Select>
       </Card>
       <ErrorAlert error={accion.error} className="mb-4" />
-      <EstadoConsulta consulta={turnos} vacio={<Vacio titulo="No tenés turnos en ese período." icono={CalendarCheck}>Probá ampliar el rango de fechas o elegí “Todos” en estado.</Vacio>}>
+      <EstadoConsulta consulta={turnos} vacio={<Vacio titulo="No tenés turnos en ese período.">Probá ampliar el rango de fechas o elegí “Todos” en estado.</Vacio>}>
         {(lista) => (
           <div className="space-y-8">
             {porDia(lista).map(([fecha, delDia]) => (
@@ -61,13 +60,13 @@ export function EmpleadoAgendaPage() {
                       <Card className="flex flex-wrap items-center justify-between gap-4 border-l-4 border-l-secondary">
                         <div className="min-w-0 space-y-1 text-md">
                           <p className="text-lg font-bold">
-                            {formatHora(t.horaInicio)}–{formatHora(t.horaFin)} · {t.servicioNombre}
+                            {formatHora(t.horaInicio)}–{formatHora(t.horaFin)}, {t.servicioNombre}
                           </p>
                           <p>
                             Cliente: <ClienteTurno turno={t} />
                           </p>
                           <p className="flex items-start gap-1.5 text-sm text-primary/75">
-                            <MapPin className="mt-0.5 size-4 shrink-0" aria-hidden /> {t.lugar} · {formatARS(t.montoArs)} · {t.codigoReserva}
+{t.lugar}, {formatARS(t.montoArs)}, {t.codigoReserva}
                           </p>
                           {t.motivoCancelacion && <p className="text-sm text-primary/75">Motivo: {t.motivoCancelacion}</p>}
                           {t.esperandoDecisionCliente && <p className="text-sm font-semibold text-warning-strong">Cancelado por imprevisto: el cliente está eligiendo reprogramar o reembolso.</p>}
@@ -76,16 +75,16 @@ export function EmpleadoAgendaPage() {
                           <EstadoTurnoBadge estado={t.estado} esperandoDecision={t.esperandoDecisionCliente} />
                           {t.estado === 'CONFIRMADO' && !t.esperandoDecisionCliente && (
                             <>
-                              <Button tamanio="sm" variante="secundario" disabled={accion.isPending} onClick={() => accion.mutate({ turnoId: t.id, accion: 'en-curso' })} icono={<Play className="size-4" aria-hidden />}>
+                              <Button tamanio="sm" variante="secundario" disabled={accion.isPending} onClick={() => accion.mutate({ turnoId: t.id, accion: 'en-curso' })}>
                                 Llegó: iniciar
                               </Button>
-                              <Button tamanio="sm" variante="peligro-borde" onClick={() => setEmergencia(t)} icono={<AlertOctagon className="size-4" aria-hidden />}>
+                              <Button tamanio="sm" variante="peligro-borde" onClick={() => setEmergencia(t)}>
                                 Cancelar por emergencia
                               </Button>
                             </>
                           )}
                           {t.estado === 'EN_CURSO' && (
-                            <Button tamanio="sm" variante="acento" disabled={accion.isPending} onClick={() => accion.mutate({ turnoId: t.id, accion: 'finalizar' })} icono={<CheckCheck className="size-4" aria-hidden />}>
+                            <Button tamanio="sm" variante="acento" disabled={accion.isPending} onClick={() => accion.mutate({ turnoId: t.id, accion: 'finalizar' })}>
                               Finalizar
                             </Button>
                           )}

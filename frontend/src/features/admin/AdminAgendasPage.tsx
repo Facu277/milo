@@ -1,4 +1,3 @@
-import { CalendarRange, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useAdminAgendas, useAdminEmpleados, useEliminarFranjaAdmin, useGuardarFranjaAdmin, useNegocioConfig } from '../../api/admin';
 import type { AgendaFranja } from '../../api/types';
@@ -52,14 +51,13 @@ export function AdminAgendasPage() {
               disabled={!empleadoId}
               title={empleadoId ? undefined : 'Elegí un prestador para agregarle una franja'}
               onClick={() => setEditando({ franja: null, empleadoId })}
-              icono={<Plus className="size-5" aria-hidden />}
             >
               Nueva franja
             </Button>
           </div>
         }
       />
-      <EstadoConsulta consulta={agendas} vacio={<Vacio titulo="No hay franjas cargadas." icono={CalendarRange}>{empleadoId ? 'Agregá la primera con “Nueva franja”.' : 'Elegí un prestador para agregarle franjas.'}</Vacio>}>
+      <EstadoConsulta consulta={agendas} vacio={<Vacio titulo="No hay franjas cargadas.">{empleadoId ? 'Agregá la primera con “Nueva franja”.' : 'Elegí un prestador para agregarle franjas.'}</Vacio>}>
         {(franjas) => (
           <AgendaFranjasLista
             franjas={franjas}
@@ -79,7 +77,7 @@ export function AdminAgendasPage() {
         onConfirmar={(f) => eliminar.mutate(f.id, { onSuccess: cerrarEliminar })}
       />
       {editando && (
-        <Modal abierto titulo={`${editando.franja ? 'Editar' : 'Nueva'} franja · ${empleadoForm?.nombreCompleto ?? ''}`} onCerrar={cerrar}>
+        <Modal abierto titulo={`${editando.franja ? 'Editar' : 'Nueva'} franja para ${empleadoForm?.nombreCompleto ?? ''}`} onCerrar={cerrar}>
           <FranjaForm
             servicios={empleadoForm?.servicios ?? []}
             inicial={editando.franja}
