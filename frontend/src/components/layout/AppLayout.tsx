@@ -62,7 +62,7 @@ export function AppLayout() {
       <header className="fixed inset-x-0 top-0 z-40 h-header border-b border-borde bg-white text-primary" onKeyDown={cerrarMenuConEscape}>
         <div className={`mx-auto flex h-full items-center gap-3 px-4 sm:gap-6 sm:px-6 ${conSidebar ? '' : 'max-w-300 lg:px-8'}`}>
           <Link to="/" className="flex shrink-0 items-baseline gap-1 rounded-control font-display text-3xl font-extrabold tracking-tight">
-            milo
+            Milo
             <span aria-hidden className="inline-block size-2 rounded-xs bg-accent" />
           </Link>
 
